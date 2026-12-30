@@ -52,15 +52,16 @@ namespace IndependenceWar
         /// <summary>총구 하나의 불꽃과 연기</summary>
         public void Muzzle(Vector2 p, float face, float k, float angle = 0)
         {
-            Add(new Bit { Look = Random.value < .5f ? Look.Muzzle0 : Look.Muzzle1, Light = true, P = p + (Vector2)(Quaternion.Euler(0, 0, angle) * new Vector2(face * .38f * k, 0)), Size = .84f * k, Life = .11f, C = Color.white, Alpha = 1, Angle = (face < 0 ? 180 : 0) + angle + R(-7, 7) });
-            Glow(p + new Vector2(face * .1f, 0), 1.15f * k, .09f, C(255, 176, 84), .55f); Glow(p + new Vector2(face * .2f, -.62f), 1.5f * k, .1f, C(255, 158, 70), .28f, .4f);
-            Smoke(p + new Vector2(face * .16f, 0), new Vector2(face * R(.5f, 1.2f), R(0, .2f)) * k, .13f * k, .34f * k, .95f, C(205, 200, 188), .42f, .16f);
+            Vector2 dir = Quaternion.Euler(0, 0, angle) * new Vector2(face, 0);
+            Add(new Bit { Look = Random.value < .5f ? Look.Muzzle0 : Look.Muzzle1, Light = true, P = p + dir * .38f * k, Size = .84f * k, Life = .11f, C = Color.white, Alpha = 1, Angle = (face < 0 ? 180 : 0) + angle + R(-2, 2) });
+            Glow(p + dir * .1f, 1.15f * k, .09f, C(255, 176, 84), .55f); Glow(p + dir * .2f - new Vector2(0, .62f), 1.5f * k, .1f, C(255, 158, 70), .28f, .4f);
+            Smoke(p + dir * .16f, (dir * R(.5f, 1.2f) + new Vector2(0, R(0, .2f))) * k, .13f * k, .34f * k, .95f, C(205, 200, 188), .42f, .16f);
         }
         public void Casing(Vector2 p, float face) => Add(new Bit { Look = Look.Spark, Along = true, P = p, V = new Vector2(-face * R(.6f, 1.4f), R(1.2f, 2)), Size = .075f, Life = .7f, C = C(226, 178, 84), Alpha = 1, Gravity = 8, Floor = p.y - .36f });
         public void CannonBlast(Vector2 p, float face, float angle = 0)
         {
-            Muzzle(p, face, 2.5f, angle); Glow(p, 5, .22f, C(255, 170, 84), .7f); Wave(p + new Vector2(0, -.45f), 2.2f, .35f, C(255, 224, 176), .35f);
-            for (int i = 0; i < 9; i++) Smoke(p + new Vector2(face * R(0, .5f), R(-.08f, .08f)), new Vector2(face * R(.6f, 3.4f), R(-.1f, .5f)), R(.25f, .42f), R(.45f, .8f), 1.9f, C(196, 190, 178), .55f, .22f);
+            Vector2 dir = Quaternion.Euler(0, 0, angle) * new Vector2(face, 0); Muzzle(p, face, 1.6f, angle); Glow(p, 3.4f, .2f, C(255, 170, 84), .5f); Wave(p + new Vector2(0, -.45f), 2.2f, .35f, C(255, 224, 176), .35f);
+            for (int i = 0; i < 9; i++) Smoke(p + dir * R(0, .5f) + new Vector2(0, R(-.08f, .08f)), dir * R(.6f, 3.4f) + new Vector2(0, R(-.1f, .5f)), R(.25f, .42f), R(.45f, .8f), 1.9f, C(196, 190, 178), .55f, .22f);
             for (int i = 0; i < 7; i++) Smoke(p + new Vector2(R(-.7f, .5f), -.55f), new Vector2(R(-1.6f, 1.6f), R(0, .25f)), .25f, .5f, 1.1f, Dirt, .4f, .08f);
         }
         public void Shot(Vector2 a, Vector2 b, bool hit) => tracers.Add(new Tracer { A = a, B = b, Life = Mathf.Clamp((b - a).magnitude / 34, .05f, .2f), Hit = hit });

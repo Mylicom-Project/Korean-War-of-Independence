@@ -223,6 +223,8 @@ namespace IndependenceWar
         // ── 규칙이 알려 주는 일 ──
         float Sec(int ms) => ms / 1000f / speed;
         void Face(BattleUnit a, Hex to) { var d = stage.At(to) - stage.At(a.Pos); if (Mathf.Abs(d.x) > .05f) a.Facing = d.x > 0 ? 1 : -1; stage.Turn(a, d.y); }
+        /// <summary>몸을 돌리고 총을 겨눈다.</summary>
+        UnitPose TakeAim(BattleUnit a, BattleUnit t) { var p = stage.Pose(a); stage.Aim(a, stage.At(t)); p.Aiming = true; return p; }
         void Jolt(float v) => stage.Shake = Mathf.Max(stage.Shake, v);
         /// <summary>소리가 난 자리에 맞춰 왼쪽과 오른쪽을 가른다.</summary>
         void FxAt(string s, Vector2 at, float volume = 1) => app.Audio.Fx(s, volume, Mathf.Clamp((at.x - cam.transform.position.x) / (cam.orthographicSize * cam.aspect) * .7f, -.8f, .8f));
@@ -240,7 +242,7 @@ namespace IndependenceWar
 
         public async Task Shoot(BattleUnit a, BattleUnit t, bool melee, bool quick)
         {
-            Face(a, t.Pos); await Show(stage.At(a), stage.At(t)); if (stage == null) return; var p = stage.Pose(a); p.Aiming = true; await Wait(quick ? 40 : 150);
+            Face(a, t.Pos); await Show(stage.At(a), stage.At(t)); if (stage == null) return; var p = TakeAim(a, t); await Wait(quick ? 40 : 150);
             Vector2 A = stage.At(a), T = stage.At(t);
             if (melee)
             {
@@ -248,7 +250,7 @@ namespace IndependenceWar
             }
             if (a.Gun == "cannon")
             {
-                FxAt("cannon", A); app.Audio.Duck(.5f); var from = stage.Fire(a, 0, .1f); stage.Fx.CannonBlast(from, a.Facing, stage.Slant(a)); Jolt(.16f); await Wait(150); FxAt("shell", T);
+                FxAt("cannon", A); app.Audio.Duck(.5f); var from = stage.Fire(a, 0, 1); Jolt(.16f); await Wait(150); FxAt("shell", T);
                 await app.Clock.Tween(Sec(430), q => { if (stage != null) stage.Shell = (from, T, q, true); }); stage.Shell = null; Blast(T + new Vector2(0, .1f), .8f); return;
             }
             bool gun = a.Shots > 0; if (gun) FxAt("mg", A); else FxAt(quick || a.Men < 40 ? "rifle" : "volley", A);
@@ -256,7 +258,7 @@ namespace IndependenceWar
             for (int i = 0; i < n; i++)
             {
                 var from = stage.Fire(a, gun ? 0 : i, gun ? .68f : .56f); bool hit = UnityEngine.Random.value < .5f;
-                var to = T + new Vector2((UnityEngine.Random.value - .5f) * .8f, hit ? .1f + UnityEngine.Random.value * .4f : -.3f + UnityEngine.Random.value * .3f); stage.Fx.Shot(from, to, hit);
+                stage.Fx.Shot(from, stage.Along(a, from, T, hit ? .6f : 1), hit);
                 if (i % 3 == 1) FxAt(UnityEngine.Random.value < .18f ? "ricochet" : "dirt", T, .6f); await Wait(quick ? 14 : gun ? 62 : 34);
             }
         }
@@ -280,12 +282,12 @@ namespace IndependenceWar
 
         public async Task Snipe(BattleUnit u, BattleUnit t)
         {
-            Face(u, t.Pos); await Show(stage.At(u), stage.At(t)); if (stage == null) return; var p = stage.Pose(u); p.Aiming = true; FxAt("rifle", stage.At(u)); stage.Fx.Shot(stage.Fire(u, 0, .75f), stage.At(t) + new Vector2(0, .5f), true); punch = Mathf.Max(punch, .03f); await Wait(260); p.Aiming = false;
+            Face(u, t.Pos); await Show(stage.At(u), stage.At(t)); if (stage == null) return; var p = TakeAim(u, t); FxAt("rifle", stage.At(u)); var from = stage.Fire(u, 0, .75f); stage.Fx.Shot(from, stage.Along(u, from, stage.At(t), 0), true); punch = Mathf.Max(punch, .03f); await Wait(260); p.Aiming = false;
         }
 
         public async Task Throw(BattleUnit u, BattleUnit t)
         {
-            Face(u, t.Pos); await Show(stage.At(u), stage.At(t)); if (stage == null) return; var p = stage.Pose(u); p.Aiming = true; Vector2 A = stage.At(u), T = stage.At(t);
+            Face(u, t.Pos); await Show(stage.At(u), stage.At(t)); if (stage == null) return; var p = TakeAim(u, t); Vector2 A = stage.At(u), T = stage.At(t);
             FxAt("sweep", A); await app.Clock.Tween(Sec(480), q => { if (stage != null) stage.Shell = (A, T, q, false); }); stage.Shell = null; Blast(T + new Vector2(0, .1f), 1); p.Aiming = false;
         }
 

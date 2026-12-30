@@ -1104,6 +1104,13 @@ namespace IndependenceWar.Tests
         }
 
         [Test]
+        public void 총은_어느_쪽이든_겨눈다()
+        {
+            Assert.AreEqual(-1, GameAssets.AimRow("mg")); foreach (var k in new[] { "rifle", "band", "scout", "ally", "suit", "woman", "officer", "inf", "guard" }) Assert.GreaterOrEqual(GameAssets.AimRow(k), 0, k);
+            Assert.IsTrue(GameAssets.Aim(GameAssets.MgRow, 11)); for (int row = 0; row <= GameAssets.MgRow; row++) for (int a = -90; a <= 90; a += 3) Assert.Less(UnityEngine.Mathf.Abs(BattleStage.Nearest(row, a > 0, a).turn), 29, $"{row}줄 {a}도");
+        }
+
+        [Test]
         public void 창은_화면보다_크지_않다()
         {
             Assert.AreEqual(new UnityEngine.Vector2Int(1600, 900), Window.Fit(1920, 1040)); foreach (var (w, h) in new[] { (1366, 728), (1280, 680), (1600, 860) }) { var s = Window.Fit(w, h); Assert.Less(s.x, w); Assert.Less(s.y, h); Assert.That(s.x / (float)s.y, Is.EqualTo(16 / 9f).Within(.01f)); }

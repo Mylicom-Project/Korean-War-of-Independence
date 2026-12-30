@@ -37,6 +37,19 @@ namespace IndependenceWar
             return sprites[key] = Cut(t, pose, UnitRow[kind], t.width / UnitPoses, .085f);
         }
 
+        static readonly int[] AimRows = { 0, 1, 4, 5, 7, 9, 10, 11 };
+        /// <summary>그 병사가 총을 겨눈 그림의 줄. 총이 없으면 -1</summary>
+        public static int AimRow(string kind) => System.Array.IndexOf(AimRows, UnitRow[kind]);
+        /// <summary>기관총을 겨눈 그림의 줄</summary>
+        public static int MgRow => AimRows.Length;
+        /// <summary>여러 각도로 총을 겨눈 그림. 각도와 총구 자리는 AimTable에 있다.</summary>
+        public static Sprite Aim(int row, int col)
+        {
+            string key = $"a{row}.{col}"; if (sprites.TryGetValue(key, out var s) && s) return s;
+            var t = Texture("Art/Battle/units_aim"); int cell = t.width / 12;
+            return sprites[key] = Sprite.Create(t, new Rect(col * cell, t.height - (row + 1) * cell, cell, cell), new Vector2(.5f - AimTable.Left, .085f), cell, 0, SpriteMeshType.FullRect);
+        }
+
         /// <param name="scenery">풍경에 어울리게 가라앉힌 색을 쓴다</param>
         public static Sprite Prop(string kind, bool scenery = false)
         {

@@ -10,7 +10,7 @@ namespace IndependenceWar
     public sealed class UnitPose
     {
         public Hex From, To; public float Slide = -1; public Vector2 Lunge;
-        public bool Walking, Aiming; public bool? Back; public float HitAt = -9, DiedAt = -1, ShotAt = -9; public int Shooter;
+        public bool Walking, Aiming; public bool? Back; public float? Aim; public float HitAt = -9, DiedAt = -1, ShotAt = -9; public int Shooter;
     }
 
     /// <summary>전장의 땅과 부대, 연기와 총탄을 그린다. 판단은 하지 않고 BattleView가 시키는 대로 그린다.</summary>
@@ -81,27 +81,52 @@ namespace IndependenceWar
             var p = Pose(u); if (p.Back.HasValue) return p.Back.Value; var foes = sim.Units.Where(f => f.Alive && f.Side != u.Side).ToList(); if (foes.Count == 0) return false;
             var by = At(u.Pos); return At(foes.OrderBy(f => (At(f.Pos) - by).sqrMagnitude).First().Pos).y > by.y + .3f; // 아직 움직이지 않은 부대는 가까운 적을 본다
         }
-        /// <summary>총이 겨누는 쪽이 화면에서 기운 각도</summary>
-        public float Slant(BattleUnit u) => u.Facing * (Back(u) ? 22 : -22);
+        /// <summary>쏠 곳을 정한다. 총과 불꽃과 탄환이 모두 이 각도를 따른다.</summary>
+        public void Aim(BattleUnit u, Vector2 at) { var d = at - At(u); Pose(u).Aim = Mathf.Atan2(d.y, Mathf.Max(.01f, d.x * u.Facing)) * Mathf.Rad2Deg; }
+        /// <summary>총이 겨누는 각도. 바라보는 쪽이 0도, 화면 위쪽이 +. 대포는 받침이 무거워 조금만 돌린다.</summary>
+        float Bearing(BattleUnit u)
+        {
+            bool back = Back(u); float rest = back ? 22 : -22; if (u.Gun == "cannon") rest = back ? GunBackAngle : GunFrontAngle; float want = Pose(u).Aim ?? rest;
+            return u.Gun == "cannon" ? Mathf.Clamp(want, rest - 12, rest + 12) : want;
+        }
+        /// <summary>그 각도에 가장 가까운 사격 그림과, 모자란 만큼 더 돌릴 각도</summary>
+        public static (int col, float turn) Nearest(int row, bool back, float want)
+        {
+            int best = back ? 6 : 0; for (int c = best, end = best + 6; c < end; c++) if (Mathf.Abs(AimTable.At[row, c, 0] - want) < Mathf.Abs(AimTable.At[row, best, 0] - want)) best = c;
+            return (best, want - AimTable.At[row, best, 0]);
+        }
+        static Vector2 Rotate(Vector2 v, float deg) { float r = deg * Mathf.Deg2Rad, c = Mathf.Cos(r), n = Mathf.Sin(r); return new Vector2(v.x * c - v.y * n, v.x * n + v.y * c); }
+        static Vector2 Tip(int row, bool back, float want) { var (c, turn) = Nearest(row, back, want); return Rotate(new Vector2(AimTable.At[row, c, 1], AimTable.At[row, c, 2]), turn); }
+        /// <summary>총구에서 총열을 따라 목표가 선 곳까지 곧게 나간 자리. 조금씩 흩어진다.</summary>
+        public Vector2 Along(BattleUnit u, Vector2 from, Vector2 target, float spread)
+        {
+            float a = Bearing(u) * Mathf.Deg2Rad; var dir = new Vector2(Mathf.Cos(a) * u.Facing, Mathf.Sin(a)); float far = Mathf.Max(.5f, Vector2.Dot(target - from, dir) + .35f * dir.y);
+            return from + dir * (far + Random.Range(-.3f, .3f) * spread) + new Vector2(-dir.y, dir.x) * Random.Range(-.05f, .05f) * far * spread;
+        }
         /// <summary>몸을 기준으로 앞(x)과 왼쪽(y)으로 떨어진 자리를 화면으로 옮긴다.</summary>
         static Vector2 Spot(Vector2 q, float face, bool back) => new Vector2((q.x * .85f + q.y * (back ? -.53f : .53f)) * face, (q.x * (back ? .53f : -.53f) + q.y * .85f) * K) * Body;
 
         // ── 연출 ──
-        /// <summary>부대원들이 서 있는 자리에서 총구가 놓인 곳들. 첫 자리가 지휘관이다.</summary>
-        public List<Vector2> Muzzles(BattleUnit u)
+        /// <summary>총을 든 사람마다 부대 안의 번호와 총구가 놓인 곳. 첫 자리가 지휘관이다.</summary>
+        List<(int man, Vector2 at)> Muzzles(BattleUnit u)
         {
-            var by = At(u) + new Vector2(0, -.08f); float f = u.Facing; bool back = Back(u); var L = new List<Vector2>();
-            void Add(Vector2 foot, float size, Vector2 tip) => L.Add(by + Spot(foot, f, back) + new Vector2(tip.x * f, tip.y) * size * Body);
-            if (u.Gun == "mg" || u.Gun == "cannon") Add(Weapon, u.Gun == "mg" ? .95f : 1.5f, u.Gun == "mg" ? back ? MgBack : MgFront : back ? GunBack : GunFront);
-            else if (u.Horse) for (int i = 0, m = Mathf.Clamp((Heads(u) + 1) / 2, 1, 3); i < m; i++) Add(Place(Riders, i, m), 2.3f, back ? new Vector2(.2f, .72f) : new Vector2(.2f, .58f));
-            else for (int i = 0; i < Heads(u); i++) Add(Place(Foot, i, Heads(u)), i > 0 ? 1.7f : 1.84f, back ? TipBack : TipFront);
+            var by = At(u) + new Vector2(0, -.08f); float f = u.Facing, want = Bearing(u); bool back = Back(u); var L = new List<(int, Vector2)>(); int n = Heads(u);
+            void Add(int man, Vector2 foot, float size, Vector2 tip) => L.Add((man, by + Spot(foot, f, back) + new Vector2(tip.x * f, tip.y) * size * Body));
+            if (u.Gun == "mg") Add(0, Weapon, MgSize, Tip(GameAssets.MgRow, back, want) / AimTable.MgScale - new Vector2(0, .16f));
+            else if (u.Gun == "cannon") Add(0, Weapon, GunSize, Rotate(back ? GunBack : GunFront, want - (back ? GunBackAngle : GunFrontAngle)) - new Vector2(0, .16f));
+            else if (u.Horse) for (int i = 0, m = Mathf.Clamp((n + 1) / 2, 1, 3); i < m; i++) Add(i, Place(Riders, i, m), 2.3f, back ? new Vector2(.2f, .72f) : new Vector2(.2f, .58f));
+            else if (u.Boss) for (int i = 0; i < n; i++) Add(i, Guards[i], GuardSize, Tip(GameAssets.AimRow("inf"), back, want));
+            else for (int i = 0; i < n; i++) { int row = GameAssets.AimRow(KindOf(u, i)); if (row >= 0) Add(i, Place(Foot, i, n), i > 0 ? 1.7f : 1.84f, Tip(row, back, want)); }
+            if (L.Count == 0) Add(0, Vector2.zero, 1.84f, new Vector2(.2f, .5f)); // 총 없는 지휘관이 혼자 남았을 때
             return L;
         }
+        static string KindOf(BattleUnit u, int i) { string k = SpriteOf(u); return i == 0 && !string.IsNullOrEmpty(u.LeadSprite) ? u.LeadSprite : k == "rifle" && i % 3 == 1 ? "band" : k; }
         static int Heads(BattleUnit u) => Mathf.Clamp(Mathf.CeilToInt(u.Men / 16f), 1, 5);
         /// <summary>한 사람이 방아쇠를 당긴다. 총구가 번쩍이고 어깨가 밀린다.</summary>
         public Vector2 Fire(BattleUnit u, int i, float k)
         {
-            var L = Muzzles(u); i %= L.Count; var p = Pose(u); p.ShotAt = Time.time; p.Shooter = i; Fx.Muzzle(L[i], u.Facing, k, Slant(u)); if (u.Gun != "cannon") Fx.Casing(L[i] - new Vector2(u.Facing * .32f, 0), u.Facing); return L[i];
+            var L = Muzzles(u); var (man, at) = L[i % L.Count]; var p = Pose(u); p.ShotAt = Time.time; p.Shooter = man;
+            if (u.Gun == "cannon") Fx.CannonBlast(at, u.Facing, u.Facing * Bearing(u)); else { Fx.Muzzle(at, u.Facing, k, u.Facing * Bearing(u)); Fx.Casing(at - new Vector2(u.Facing * .32f, 0), u.Facing); } return at;
         }
 
         static Color C(float r, float g, float b, float a) => new Color(r / 255, g / 255, b / 255, a);
@@ -123,7 +148,7 @@ namespace IndependenceWar
             if (TargetUnits != null) foreach (var u in TargetUnits) over.HexLine(At(u), .88f * (1 + Mathf.Sin(t * 6) * .05f), .05f, Friendly ? C(185, 207, 180, 1) : C(224, 105, 79, 1));
             if (Shell.HasValue)
             {
-                var (a, b, q, big) = Shell.Value; var at = Vector2.Lerp(a, b, q) + new Vector2(0, .8f * (1 - q) + Mathf.Sin(q * Mathf.PI) * (big ? 4.4f : 2.6f)); Fx.Trail(at, big);
+                var (a, b, q, big) = Shell.Value; var at = Vector2.Lerp(a, b, q) + new Vector2(0, (big ? 0 : .8f * (1 - q)) + Mathf.Sin(q * Mathf.PI) * (big ? Mathf.Clamp((b - a).magnitude * .3f, 1, 2.8f) : 2.6f)); Fx.Trail(at, big);
                 effects.Draw(soft, Vector2.Lerp(a, b, q), .7f, .3f, C(6, 8, 8, .4f), MarkOrder + 3); effects.Draw(disc, at, big ? .16f : .2f, big ? .16f : .2f, C(23, 25, 26, 1), OverOrder + 1);
             }
             Fx.Draw(dt); Fx.Air(effects, glow, cam, season, time, t);
@@ -136,8 +161,9 @@ namespace IndependenceWar
         static readonly Vector2[] Guards = { new Vector2(.42f, .42f), new Vector2(.42f, -.42f), new Vector2(-.3f, .5f), new Vector2(-.3f, -.5f), new Vector2(-.62f, 0) };
         static Vector2 Place(Vector2[] L, int i, int n) => n == 1 ? Vector2.zero : L[i]; // 혼자면 한가운데 선다
         static readonly Vector2 Weapon = new Vector2(.3f, 0);
-        // 총구가 그림에서 놓인 자리(너비 1 기준). tools/art/units/quarter/pack.py가 재어 준다.
-        static readonly Vector2 TipFront = new Vector2(.48f, .31f), TipBack = new Vector2(.48f, .68f), MgFront = new Vector2(.48f, .29f), MgBack = new Vector2(.47f, .70f), GunFront = new Vector2(.47f, .13f), GunBack = new Vector2(.48f, .54f);
+        // 대포의 총구 자리(너비 1 기준)와 포신의 각도. 총과 기관총은 AimTable에 있다.
+        const float GunFrontAngle = -18.5f, GunBackAngle = 31, MgSize = .95f, GunSize = 1.5f, GuardSize = 1.62f;
+        static readonly Vector2 GunFront = new Vector2(.47f, .13f), GunBack = new Vector2(.48f, .54f);
 
         public static string SpriteOf(BattleUnit u) => u.Horse ? (u.Side == 'P' ? "horse" : "cav") : u.Kind;
 
@@ -160,17 +186,22 @@ namespace IndependenceWar
                 // 저마다 다른 숨과 걸음, 총을 쏜 사람의 반동
                 int me = n; float beat = t * (moving ? 13 : 1.7f) + me * 2.1f + u.Pos.C * 1.3f, bob = moving ? Mathf.Abs(Mathf.Sin(beat)) * .035f : 0, breath = dead ? 0 : Mathf.Sin(beat) * .009f, kick = p.Shooter == me ? Mathf.Exp(-(t - p.ShotAt) * 13) : 0, vary = Mathf.Repeat(me * .377f + u.Pos.R * .21f, 1);
                 var q = Spot(spot - new Vector2(kick * .07f, 0), face, back); var at = by + q; int o = order - Mathf.RoundToInt(q.y * 300) + n++; var c = tint * (hit ? 1 : .93f + vary * .12f); c.a = tint.a; float tall = size * (1 + breath + (vary - .5f) * .05f);
-                sprites.Draw(soft, at + new Vector2(.13f, .02f) * Body, .38f * size, .17f * size, C(6, 8, 8, .66f * alpha), o - 350, -8); sprites.Draw(GameAssets.Unit(kind, ps, hit, back), at + new Vector2(0, bob), size * face, tall, c, o, dead || !moving ? kick * 4 * face : Mathf.Sin(beat) * 2.2f);
+                sprites.Draw(soft, at + new Vector2(.13f, .02f) * Body, .38f * size, .17f * size, C(6, 8, 8, .66f * alpha), o - 350, -8); 
+                int row = ps == 1 && !hit && p.Aim.HasValue ? GameAssets.AimRow(kind) : -1; float lean = dead || !moving ? kick * 2 * face : Mathf.Sin(beat) * 2.2f;
+                if (row >= 0) { var (col, turn) = Nearest(row, back, p.Aim.Value); sprites.Draw(GameAssets.Aim(row, col), at, size * face, tall, c, o, turn * face + lean); } else sprites.Draw(GameAssets.Unit(kind, ps, hit, back), at + new Vector2(0, bob), size * face, tall, c, o, lean);
             }
             int N = Mathf.Clamp(Mathf.CeilToInt((u.Men > 0 ? u.Men : u.Left > 0 ? u.Left : 40) / 16f), 1, 5);
             if (u.Horse) for (int i = 0, m = Mathf.Clamp((N + 1) / 2, 1, 3); i < m; i++) Man(k, pose, Place(Riders, i, m), 2.3f);
             else if (u.Gun == "mg" || u.Gun == "cannon")
             {
-                Man(k, still, new Vector2(-.36f, .2f), 1.7f); Man(k, still, new Vector2(-.24f, -.3f), 1.7f); float g = (u.Gun == "mg" ? .95f : 1.5f) * Body; var spot = Spot(Weapon, face, back);
-                if (!dead) { sprites.Draw(soft, by + spot + new Vector2(.05f, .01f), g * .62f, g * .26f, C(6, 8, 8, .6f * alpha), order - 350); sprites.Draw(GameAssets.Prop((u.Gun == "mg" ? "jmg" : "gun") + (back ? "b" : "")), by + spot - new Vector2(0, g * .16f), g * face, g, tint, order - Mathf.RoundToInt(spot.y * 300) + (back ? 0 : 60)); }
+                Man(k, still, new Vector2(-.36f, .2f), 1.7f); Man(k, still, new Vector2(-.24f, -.3f), 1.7f); float g = (u.Gun == "mg" ? MgSize : GunSize) * Body; var spot = Spot(Weapon, face, back);
+                if (!dead) { sprites.Draw(soft, by + spot + new Vector2(.05f, .01f), g * .62f, g * .26f, C(6, 8, 8, .6f * alpha), order - 350); 
+                    var on = by + spot - new Vector2(0, g * .16f); int o = order - Mathf.RoundToInt(spot.y * 300) + (back ? 0 : 60); bool aimed = p.Aiming && p.Aim.HasValue;
+                    if (aimed && u.Gun == "mg") { var (col, turn) = Nearest(GameAssets.MgRow, back, p.Aim.Value); float z = g / AimTable.MgScale; sprites.Draw(GameAssets.Aim(GameAssets.MgRow, col), on, z * face, z, tint, o, turn * face); }
+                    else sprites.Draw(GameAssets.Prop((u.Gun == "mg" ? "jmg" : "gun") + (back ? "b" : "")), on, g * face, g, tint, o, aimed ? (Bearing(u) - (back ? GunBackAngle : GunFrontAngle)) * face : 0); }
             }
-            else if (u.Boss) { for (int i = 0; i < Mathf.Min(N, 5); i++) Man("inf", still, Guards[i], 1.62f); Man("off", pose, new Vector2(.1f, 0), 1.94f); }
-            else for (int i = 0; i < N; i++) Man(i == 0 && !string.IsNullOrEmpty(u.LeadSprite) ? u.LeadSprite : k == "rifle" && i % 3 == 1 ? "band" : k, moving ? 2 + ((int)(t * 7 + i) & 1) : pose, Place(Foot, i, N), i > 0 ? 1.7f : 1.84f);
+            else if (u.Boss) { for (int i = 0; i < Mathf.Min(N, 5); i++) Man("inf", p.Aiming && !dead ? 1 : still, Guards[i], GuardSize); Man("off", pose, new Vector2(.1f, 0), 1.94f); }
+            else for (int i = 0; i < N; i++) Man(KindOf(u, i), moving ? 2 + ((int)(t * 7 + i) & 1) : pose, Place(Foot, i, N), i > 0 ? 1.7f : 1.84f);
 
             char ch = sim.Map.At(u.Pos);
             if ((ch == 'f' || ch == 'k') && p.Slide < 0 && !dead) // 숲에 든 부대 앞에 나무를 세운다
