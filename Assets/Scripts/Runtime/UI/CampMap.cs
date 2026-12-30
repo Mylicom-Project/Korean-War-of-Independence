@@ -51,11 +51,18 @@ namespace IndependenceWar
 
         void BindDrag()
         {
-            mapSheet.RegisterCallback<PointerDownEvent>(e => { drag = true; dragged = false; dragFrom = e.position; dragAt = at0; }, TrickleDown.TrickleDown);
-            Element.RegisterCallback<PointerMoveEvent>(e => { if (!drag) return; var d = (Vector2)e.position - dragFrom; if (d.magnitude > 8) dragged = true; if (dragged) PlaceMap(dragAt + d); }, TrickleDown.TrickleDown);
-            Element.RegisterCallback<PointerUpEvent>(_ => drag = false, TrickleDown.TrickleDown); Element.RegisterCallback<PointerLeaveEvent>(_ => drag = false);
+            // 고을을 누르면 지도를 새로 그리면서 단추가 사라져 손을 뗀 신호가 오지 않을 수 있다. 그래서 움직일 때마다 아직 누르고 있는지 본다.
+            mapSheet.RegisterCallback<PointerDownEvent>(e => { if (e.button != 0) return; drag = true; dragged = false; dragFrom = e.position; dragAt = at0; }, TrickleDown.TrickleDown);
+            Element.RegisterCallback<PointerMoveEvent>(Drag, TrickleDown.TrickleDown);
+            Element.RegisterCallback<PointerUpEvent>(_ => drag = false, TrickleDown.TrickleDown); Element.RegisterCallback<PointerCancelEvent>(_ => drag = false, TrickleDown.TrickleDown); Element.RegisterCallback<PointerLeaveEvent>(_ => drag = false);
             mapSheet.RegisterCallback<WheelEvent>(e => { Zoom(Mathf.Pow(1.18f, -Mathf.Clamp(e.delta.y, -3, 3)), map.WorldToLocal(e.mousePosition)); e.StopPropagation(); });
             map.RegisterCallback<GeometryChangedEvent>(_ => { if (onMap && S?.G != null) { if (framed) PlaceMap(at0); else Center(); } });
+        }
+
+        void Drag(PointerMoveEvent e)
+        {
+            if (!drag) return; if ((e.pressedButtons & 1) == 0) { drag = false; return; }
+            var d = (Vector2)e.position - dragFrom; if (d.magnitude > 8) dragged = true; if (dragged) PlaceMap(dragAt + d);
         }
 
         /// <summary>왼쪽 위 모서리를 놓는다. 지도 밖의 빈 곳은 어느 쪽으로도 보이지 않는다.</summary>
@@ -152,14 +159,15 @@ namespace IndependenceWar
                 var p = S.Pl(l); bool here = l == G.Location, fits = lens == "" || Fits(lens, l); var side = string.IsNullOrEmpty(p.LabelSide) ? "r" : p.LabelSide; int aims = lens == "aim" ? AimsAt(l).Count() : 0;
                 var note = G.Hunters.Contains(l) ? $" <color={Ko.Bad}>토벌대</color>" : !fits ? "" : lens == "do" ? $" <color={Ko.Gold}>{p.Province}</color>" : lens == "gov" ? $" <color={Ko.Gold}>{GameSession.Year(p.Gov.At) - (p.Gov.At == 1 ? 1 : 0)}</color>" : lens == "aim" ? $" <color={Ko.Gold}>{aims}</color>" : "";
                 var marks = El("marks", Lenses.Where(z => z.mark != "" && Fits(z.key, l)).Select(z => (VisualElement)Text(z.mark, "mark " + z.key)).ToArray());
-                var n = Tile("node" + (l == L ? " sel" : "") + (fits || here ? "" : " dim"), () => { if (dragged) return; S.Selected = l; Render(); }, "click", Flag(S.FlagAt(l)), marks, Text(l + OurName(l) + note, "lab " + side).Also(e => e.userData = l + note), here ? Face(GameSession.G_Hero) : null);
+                var n = Tile("node" + (l == L ? " sel" : "") + (fits || here ? "" : " dim"), () => { if (dragged) return; drag = false; S.Selected = l; Render(); }, "click", Flag(S.FlagAt(l)), marks, Text(l + OurName(l) + note, "lab " + side).Also(e => e.userData = l + note), here ? Face(GameSession.G_Hero) : null);
                 n.Q(className: "flag").pickingMode = PickingMode.Position; // 깃발이 누르는 자리다
+                n.RegisterCallback<PointerMoveEvent>(Drag); // 깃발을 누른 채 끌어도 지도가 움직인다. 누른 단추가 신호를 혼자 받기 때문이다
                 n.style.left = Length.Percent(p.X); n.style.top = Length.Percent(p.Y); mapSheet.Add(n); nodes[l] = n;
             }
             foreach (var l in new[] { L, G.Location }) if (nodes.TryGetValue(l, out var top)) top.BringToFront(); // 고른 곳과 지금 있는 곳의 이름은 다른 깃발에 가리지 않는다
             var other = Place.Zones.First(z => z.Key != zone); // 다른 지도판으로 건너가는 표지
-            void Cross() { S.Selected = S.Pl(G.Location).Zone == other.Key ? G.Location : other.Value.Port; Render(); }
-            var gate = Btn(zone == "" ? "하와이와 미주로" : "상하이와 동아시아로", () => { if (!dragged) Cross(); }, "btn sm gate" + (zone == "" ? " east" : "")); gate.style.left = Length.Percent(Edge.x); gate.style.top = Length.Percent(Edge.y); mapSheet.Add(gate);
+            void Cross() { drag = false; S.Selected = S.Pl(G.Location).Zone == other.Key ? G.Location : other.Value.Port; Render(); }
+            var gate = Btn(zone == "" ? "하와이와 미주로" : "상하이와 동아시아로", () => { if (!dragged) Cross(); }, "btn sm gate" + (zone == "" ? " east" : "")); gate.RegisterCallback<PointerMoveEvent>(Drag); gate.style.left = Length.Percent(Edge.x); gate.style.top = Length.Percent(Edge.y); mapSheet.Add(gate);
             if (mapAt != L) { mapAt = L; Reveal(); } else PlaceMap(at0);
             Declutter();
 

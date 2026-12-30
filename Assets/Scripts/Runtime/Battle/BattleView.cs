@@ -37,12 +37,14 @@ namespace IndependenceWar
             selected = info = null; mode = null; undo = null; askRetreat = false; zoom = zoomTo = Whole; look = Vector2.zero; lookTo = null;
             var time = string.IsNullOrEmpty(battle.Time) ? "day" : battle.Time;
             stage = new BattleStage(sim, battle.Season ?? app.Game.Season, time); ShowHud(time);
-            app.Audio.Play(string.IsNullOrEmpty(battle.Music) ? "battle" : battle.Music); post.Set(time); post.enabled = true; opened = Time.time; punch = 0;
+            app.Audio.Play(string.IsNullOrEmpty(battle.Music) ? "battle" : battle.Music); post.Set(time); post.enabled = true; opened = float.MaxValue; punch = 0;
             try
             {
                 await stage.Build(); if (!this) return null;
                 Say("우리 부대 둘을 차례로 누르면 자리를 바꾼다."); Refresh();
-                return await sim.Run();
+                for (int i = 0; i < 3; i++) await app.Clock.Wait(0); // 땅과 부대가 모두 그려진 화면이 나온 다음에 막을 걷는다
+                if (!this) return null; opened = Time.time; await app.Reveal(); if (!this) return null;
+                var result = await sim.Run(); if (this) await app.Cover(); return result;
             }
             finally { if (this) { stage.Destroy(); stage = null; sim = null; HideHud(); post.enabled = false; } }
         }

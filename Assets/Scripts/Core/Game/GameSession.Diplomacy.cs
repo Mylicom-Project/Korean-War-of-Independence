@@ -63,7 +63,7 @@ namespace IndependenceWar.Core
         async Task Address()
         {
             var L = Partners(); if (L.Count == 0) return;
-            Busy = true; var ask = new ModalRequest { Title = "누구와 이야기할 것인가", Date = $"{G.Location}, 외무", Text = "다른 단체와 이웃 세력의 이름을 살핀다." };
+            Busy = true; var ask = new ModalRequest { Title = "누구와 이야기할 것인가", Style = "picks", Date = $"{G.Location}, 외무", Text = "다른 단체와 이웃 세력의 이름을 살핀다." };
             foreach (var f in L) ask.Choices.Add(new Choice(Fac(f).Name, $"{MeetAt(f)}, 관계 {Of("rel", Rel(f) ?? 0)}. {Stance(f)}")); ask.Choices.Add(Choice.Close("그만둔다"));
             int n = await View.Ask(ask); Busy = false; if (n < L.Count) await Parley(L[n]);
         }

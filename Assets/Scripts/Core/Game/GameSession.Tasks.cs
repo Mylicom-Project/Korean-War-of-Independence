@@ -378,7 +378,7 @@ namespace IndependenceWar.Core
                 var list = targets.Count > 0 ? targets.Select(a => (arg: a, stake: 0, text: ArgName(k, a))).ToList()
                     : stakes.Count > 0 ? stakes.Select(v => (arg: "", stake: v, text: $"밑천 {v}을 건다")).ToList()
                     : new List<(string arg, int stake, string text)> { ("", 0, "직접 나선다") };
-                var req = new ModalRequest { Title = t.Name, Date = $"{L}, 행동력 {ApOf(k)}", Text = t.Desc };
+                var req = new ModalRequest { Title = t.Name, Style = "picks", Date = $"{L}, 행동력 {ApOf(k)}", Text = t.Desc };
                 foreach (var z in list)
                 {
                     var p = Plan(k, new[] { G_Hero }, L, z.arg, z.stake); int c = CostOf(k, L, z.stake);

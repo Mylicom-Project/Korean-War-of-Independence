@@ -28,7 +28,7 @@ namespace IndependenceWar
             var body = new List<VisualElement>();
             foreach (var p in (r.Text ?? "").Split('\n')) if (p != "") body.Add(Text(p, "p"));
             foreach (var b in r.Blocks) body.Add(BlockView.Build(b));
-            string size = r.Style.Contains("end") ? "wide end" : r.Style.Contains("wide") ? "wide" : r.Style.Contains("nar") ? "nar" : "";
+            string size = r.Style.Contains("end") ? "wide end" : r.Style.Contains("picks") ? "mid" : r.Style.Contains("wide") ? "wide" : r.Style.Contains("nar") ? "nar" : "";
             return Show(r.Title, r.Date, r.Art, body, r.Choices, size, r.Style.Contains("picks"));
         }
 
@@ -38,6 +38,7 @@ namespace IndependenceWar
         {
             if (open != null) throw new InvalidOperationException("대화창이 이미 떠 있습니다.");
             var done = open = new TaskCompletionSource<int>();
+            if (columns || size.Contains("mid")) size += " fix"; // 목록을 고르는 창은 담긴 수와 상관없이 크기가 같다
             Box = El("frame modal " + size); buttons = new List<Button>(); plain = new List<Button>(); esc = null; Button shut = null, prev = null;
             var list = El("chs" + (columns ? " cols" : "")); var side = El("row"); var main = El("row"); var said = El("grow");
             for (int i = 0; i < choices.Count; i++)

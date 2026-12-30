@@ -25,8 +25,8 @@ namespace IndependenceWar
         public readonly Clock Clock = new Clock();
         public VisualElement Root { get; private set; }
 
-        VisualElement titleScreen, toast, card;
-        Label toastText, cardText;
+        VisualElement titleScreen, toast, card, curtain, curtainRule;
+        Label toastText, cardText, curtainDate, curtainName, curtainText; int curtainTurn;
         Button continueButton;
         float toastUntil;
         public bool AtTitle => !titleScreen.ClassListContains("hidden");
@@ -51,6 +51,7 @@ namespace IndependenceWar
             Camp = new CampView(this); Root.Add(Camp.Element);
             Dialogs = new Dialogs(Root);
             card = El("fill tcard", cardText = Text("", "m")); card.pickingMode = PickingMode.Ignore; Root.Add(card);
+            curtain = El("fill curtain hidden", curtainDate = Text("", "strong d"), curtainName = Text("", "n"), curtainRule = El("r"), curtainText = Text("", "t")); curtain.pickingMode = PickingMode.Position; Root.Add(curtain);
             toastText = Text("", "frame"); toast = El("toast", toastText); toast.pickingMode = PickingMode.Ignore; Root.Add(toast);
             Root.RegisterCallback<PointerDownEvent>(_ => HideToast(), TrickleDown.TrickleDown); // 가운데를 가리므로 어디든 누르면 바로 걷힌다
             BindTooltip();
@@ -77,6 +78,7 @@ namespace IndependenceWar
             Clock.Tick(Time.deltaTime);
             if (toastUntil > 0 && Time.time > toastUntil) HideToast();
             bool typing = Root.panel?.focusController?.focusedElement is VisualElement f && (f is TextField || f.GetFirstAncestorOfType<TextField>() != null);
+            if (Covered) return;
             if (Dialogs.IsOpen) Dialogs.Keys(typing);
             else if (Battle.Active) Battle.Keys();
             else if (Camp.Visible) Camp.Keys();
@@ -199,9 +201,34 @@ namespace IndependenceWar
 
         public async Task<BattleResult> Fight(BattleDef def, List<BattleUnit> squad, BattleOptions options, Rng rng)
         {
+            await Cover(def.Date, def.Name, string.IsNullOrEmpty(def.Desc) ? "전장으로 향한다." : def.Desc); if (!this) return null;
             Camp.Visible = false;
             try { return await Battle.Fight(def, squad, options, rng); }
-            finally { Camp.Visible = true; }
+            finally { if (this) { Camp.Visible = true; Run(Reveal(.45f)); } }
+        }
+
+        // ── 장면을 바꾸는 막 ──
+        /// <summary>막이 화면을 가리고 있다. 그동안 단추와 글쇠를 받지 않는다.</summary>
+        public bool Covered { get; private set; }
+
+        /// <summary>막을 내린다. 다 덮인 뒤에 끝나므로, 그다음에 화면을 바꾸면 준비하는 모습이 보이지 않는다.</summary>
+        public async Task Cover(string date = "", string name = "", string text = "", float seconds = .35f)
+        {
+            int turn = ++curtainTurn; Covered = true; curtainDate.text = date ?? ""; curtainName.text = name; curtainText.text = text;
+            curtainRule.style.display = name == "" ? DisplayStyle.None : DisplayStyle.Flex; curtainRule.style.width = 0;
+            curtain.style.opacity = 0; curtain.RemoveFromClassList("hidden"); curtain.BringToFront();
+            await Clock.Tween(seconds, k => { if (turn == curtainTurn) curtain.style.opacity = k; });
+            if (name != "") _ = Clock.Tween(3.2f, k => { if (turn == curtainTurn) curtainRule.style.width = 360 * (1 - (1 - k) * (1 - k)); });
+        }
+
+        /// <summary>막을 걷는다. 새 화면이 몇 장 그려진 뒤에 걷기 시작한다.</summary>
+        public async Task Reveal(float seconds = .8f)
+        {
+            int turn = curtainTurn; if (!Covered) return;
+            for (int i = 0; i < 3; i++) await Clock.Wait(0);
+            if (!this || turn != curtainTurn) return;
+            await Clock.Tween(seconds, k => { if (turn == curtainTurn) curtain.style.opacity = 1 - k * k * (3 - 2 * k); });
+            if (this && turn == curtainTurn) { curtain.AddToClassList("hidden"); Covered = false; }
         }
 
         public async Task TurnCard()

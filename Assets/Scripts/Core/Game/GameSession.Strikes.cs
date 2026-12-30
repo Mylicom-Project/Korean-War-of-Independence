@@ -58,7 +58,7 @@ namespace IndependenceWar.Core
             const int page = 7; int from = 0;
             while (true)
             {
-                var ask = new ModalRequest { Title = title, Date = $"{G.Location}, 특수작전", Text = text };
+                var ask = new ModalRequest { Style = "picks", Title = title, Date = $"{G.Location}, 특수작전", Text = text };
                 var part = cities.Skip(from).Take(page).ToList(); foreach (var l in part) { var T = TargetsAt(l).Where(open).ToList(); ask.Choices.Add(new Choice(l, T.All(poor) ? "단체의 군자금이 모자란다" : $"거리 {Hops(G.Location, l)}. {string.Join(", ", T.Select(i => Finale.Targets[i].Name))}", T.All(poor))); }
                 bool more = cities.Count > page; if (more) ask.Choices.Add(new Choice(from + page < cities.Count ? "더 먼 고을을 본다" : "가까운 고을부터 다시 본다", $"목표가 있는 고을 {cities.Count}곳 가운데 {from + 1}~{from + part.Count}번째", style: Choice.Side));
                 ask.Choices.Add(Choice.Close("그만둔다"));

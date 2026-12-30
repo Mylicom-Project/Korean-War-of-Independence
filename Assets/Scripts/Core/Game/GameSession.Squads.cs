@@ -40,7 +40,7 @@ namespace IndependenceWar.Core
             var t = OpTarget; int cost = FundNeed(t); var L = Mates(); string mate = "";
             if (L.Count > 0)
             {
-                var ask = new ModalRequest { Title = "누구와 함께 갈 것인가", Date = $"{G.Location}, {OpName}", Text = "지도부가 뜻을 받아들였다. 곁에 있는 동지 한 사람을 데려갈 수 있다." };
+                var ask = new ModalRequest { Title = "누구와 함께 갈 것인가", Style = "picks", Date = $"{G.Location}, {OpName}", Text = "지도부가 뜻을 받아들였다. 곁에 있는 동지 한 사람을 데려갈 수 있다." };
                 foreach (var i in L) ask.Choices.Add(new Choice(Name(i), Up($"거사 성공률 +{MateHelp(i, t.Kind)}%") + Up("탈출률 +5%"), who: i));
                 ask.Choices.Add(new Choice("혼자 간다", style: Choice.Side)); int n = await View.Ask(ask); if (n < L.Count) mate = L[n];
             }
@@ -88,7 +88,7 @@ namespace IndependenceWar.Core
             while (who.Count < SquadTop)
             {
                 var L = Crew().Where(i => Idle(i) && !who.Contains(i)).OrderByDescending(i => StrikeFit(i, t.Kind)).Take(6).ToList(); bool poor = G.Funds < SquadCost(id, who.Count + 1); if (who.Count > 0 && (L.Count == 0 || poor)) break;
-                var ask = new ModalRequest { Title = who.Count == 0 ? "누구에게 맡길 것인가" : "더 보낼 것인가", Date = $"{t.Location}, {t.Name} {StrikeName(t.Kind)}", Text = who.Count == 0 ? "돌아오지 못할 수도 있는 길이다. 붙잡힌 동지는 다섯 턴 안에 구해야 한다." : $"가는 사람: {string.Join(", ", who.Select(Name))}. 셋까지 보낼 수 있다. 사람이 많으면 해내기는 쉽고 빠져나오기는 어렵다." };
+                var ask = new ModalRequest { Style = "picks", Title = who.Count == 0 ? "누구에게 맡길 것인가" : "더 보낼 것인가", Date = $"{t.Location}, {t.Name} {StrikeName(t.Kind)}", Text = who.Count == 0 ? "돌아오지 못할 수도 있는 길이다. 붙잡힌 동지는 다섯 턴 안에 구해야 한다." : $"가는 사람: {string.Join(", ", who.Select(Name))}. 셋까지 보낼 수 있다. 사람이 많으면 해내기는 쉽고 빠져나오기는 어렵다." };
                 if (who.Count > 0) ask.Choices.Add(new Choice("이대로 보낸다", $"성공 {SquadChance(id, who)}%, 탈출 {SquadEscape(id, who)}%, {SquadDays(id, who)}턴 뒤 결과{Dn($"{PurseName} -{SquadCost(id, who.Count)}")}", style: Choice.Do));
                 foreach (var i in L) { var w = who.Append(i).ToList(); ask.Choices.Add(new Choice(Name(i), $"성공 {SquadChance(id, w)}%, 탈출 {SquadEscape(id, w)}%, {SquadDays(id, w)}턴{Dn($"{PurseName} -{SquadCost(id, w.Count)}")}", who: i)); }
                 ask.Choices.Add(Choice.Close("그만둔다")); int c = await View.Ask(ask);
