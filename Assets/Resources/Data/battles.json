@@ -1,0 +1,153 @@
+{
+  "battles": {
+    "bongo": {
+      "name": "봉오동 전투",
+      "date": "1920년 6월 7일",
+      "season": "summer",
+      "time": "day",
+      "mus": "battle",
+      "ambush": 1,
+      "turns": 12,
+      "map": ["mmfhh.v.hhfmm", "mfhk..dv.khfm", "mfhh.fd..hhfm", "mhkf..d.fkhmm", "mmhf..d..fhhm", "mfhh.fd...khm", "mmfh..d.fhfmm", "mff...d...ffm", "mmf...d..ffmm"],
+      "spawn": [[3, 2], [9, 2], [2, 3], [9, 3], [3, 1], [9, 1], [5, 1], [8, 1], [2, 4], [10, 4]],
+      "ally": 2,
+      "foes": [
+        {"kind": "inf", "c": 6, "r": 5},
+        {"kind": "inf", "c": 5, "r": 6},
+        {"kind": "inf", "c": 7, "r": 6},
+        {"kind": "jmg", "c": 6, "r": 7},
+        {"kind": "off", "c": 5, "r": 7},
+        {"kind": "inf", "c": 7, "r": 8}
+      ],
+      "waves": [
+        {"turn": 3, "foes": [{"kind": "inf", "c": 5, "r": 8}, {"kind": "jmg", "c": 7, "r": 8}]},
+        {"turn": 5, "foes": [{"kind": "inf", "c": 6, "r": 8}, {"kind": "cav", "c": 5, "r": 8}, {"kind": "inf", "c": 7, "r": 8}]}
+      ],
+      "reward": {"rep": 14, "morale": 14, "funds": 45, "arms": 1, "rel0": 14, "rel1": 5, "rel2": 6, "heat": 12},
+      "after": "골짜기에 총성이 멎었다. 일본군은 두만강 너머로 물러났다. 임시정부는 적 157명을 사살했다고 발표했다(전과는 기록마다 다르다). 독립군이 정규군과 맞서 이길 수 있다는 것을 모두가 보았다."
+    },
+    "baek": {
+      "name": "백운평 전투",
+      "date": "1920년 10월 21일",
+      "season": "autumn",
+      "time": "dawn",
+      "mus": "epic",
+      "ambush": 1,
+      "turns": 12,
+      "map": ["mmmmmmmmmmmmm", "mkhhkfmhkhhkm", "fhkf.hhhf.khf", ".f...f..f..f.", "ddddddddddddd", "..f..r..f..f.", "fkhrrrfhhfkhf", "mhkfhhkhkhhkm", "mmmmmmmmmmmmm"],
+      "spawn": [[5, 2], [7, 2], [4, 1], [7, 1], [7, 6], [8, 6], [5, 7], [8, 7], [10, 2], [10, 6]],
+      "ally": 2,
+      "foes": [
+        {"kind": "inf", "c": 4, "r": 4},
+        {"kind": "inf", "c": 3, "r": 4},
+        {"kind": "inf", "c": 3, "r": 3},
+        {"kind": "inf", "c": 2, "r": 5},
+        {"kind": "jmg", "c": 1, "r": 4},
+        {"kind": "cav", "c": 2, "r": 4}
+      ],
+      "waves": [
+        {"turn": 3, "foes": [{"kind": "inf", "c": 0, "r": 3}, {"kind": "inf", "c": 0, "r": 4}, {"kind": "off", "c": 0, "r": 5}]},
+        {"turn": 5, "foes": [{"kind": "gun", "c": 0, "r": 4}, {"kind": "jmg", "c": 0, "r": 3}]}
+      ],
+      "reward": {"rep": 14, "morale": 10, "funds": 40, "horse": 2, "rel0": 10, "heat": 5},
+      "after": "적의 전위가 골짜기에서 무너졌다. 하지만 쉴 틈은 없다. 부대는 밤새 백 리 넘는 산길을 걸어 다음 싸움터로 향한다."
+    },
+    "eorang": {
+      "name": "어랑촌 전투",
+      "date": "1920년 10월 22일",
+      "season": "autumn",
+      "time": "dusk",
+      "mus": "epic",
+      "turns": 12,
+      "map": ["mfkhhhhhkfmff", "fkhhkhhkhhf.f", "f.hhhfhhhf...", "..fhh.hhf....", ".v..f..f..v..", "...f.....f...", "rr....f....rr", "..rrrbrrrbr..", ".f.......f..."],
+      "spawn": [[4, 2], [6, 2], [3, 2], [7, 2], [4, 1], [6, 1], [5, 1], [3, 1], [8, 1], [5, 3]],
+      "ally": 2,
+      "foes": [
+        {"kind": "inf", "c": 3, "r": 6},
+        {"kind": "inf", "c": 6, "r": 6},
+        {"kind": "inf", "c": 8, "r": 5},
+        {"kind": "cav", "c": 11, "r": 4},
+        {"kind": "gun", "c": 6, "r": 8},
+        {"kind": "jmg", "c": 9, "r": 6}
+      ],
+      "waves": [
+        {"turn": 3, "foes": [{"kind": "inf", "c": 2, "r": 8}, {"kind": "cav", "c": 12, "r": 3}, {"kind": "inf", "c": 5, "r": 8}]},
+        {"turn": 5, "foes": [{"kind": "inf", "c": 0, "r": 5}, {"kind": "inf", "c": 12, "r": 5}, {"kind": "off", "c": 7, "r": 8}]}
+      ],
+      "reward": {"rep": 18, "morale": 14, "funds": 50, "arms": 1, "relAll": 10, "heat": 10},
+      "after": "하루 종일 고지를 빼앗기지 않았다. 마을 아낙들이 총알 사이로 주먹밥을 날라 병사들의 입에 넣어 주었다고 전한다. 엿새 동안 이어진 싸움을 사람들은 청산리 대첩이라 부르게 된다."
+    },
+    "milsan": {
+      "name": "밀산 가는 길",
+      "date": "1920년 12월",
+      "season": "winter",
+      "time": "night",
+      "mus": "epic",
+      "turns": 13,
+      "finale": 1,
+      "map": ["ff..f....f.ff", ".v...f..f...f", "..h..v.h..f..", ".hh.f..hh..f.", "rrrrbrrrrbrrr", ".f..d..f.d.f.", "..f.d....d.f.", "f...dddddd..f", "ff..d..f...ff"],
+      "spawn": [[2, 2], [7, 2], [1, 3], [8, 3], [4, 2], [9, 2], [5, 2], [2, 3], [6, 3], [10, 3]],
+      "ally": 3,
+      "foes": [
+        {"kind": "inf", "c": 4, "r": 6},
+        {"kind": "inf", "c": 9, "r": 6},
+        {"kind": "cav", "c": 5, "r": 7},
+        {"kind": "jmg", "c": 7, "r": 7},
+        {"kind": "inf", "c": 2, "r": 6}
+      ],
+      "waves": [
+        {"turn": 3, "foes": [{"kind": "inf", "c": 4, "r": 8}, {"kind": "cav", "c": 9, "r": 7}, {"kind": "inf", "c": 11, "r": 6}]},
+        {"turn": 5, "foes": [{"kind": "gun", "c": 6, "r": 7}, {"kind": "off", "c": 4, "r": 8}, {"kind": "inf", "c": 9, "r": 8}]},
+        {"turn": 7, "foes": [{"kind": "cav", "c": 4, "r": 8}, {"kind": "cav", "c": 9, "r": 7}]}
+      ],
+      "reward": {"rep": 20, "morale": 15},
+      "after": "동이 틀 무렵, 추격대는 강을 넘지 못하고 돌아섰다. 북쪽 하늘 아래 본대의 모닥불이 보인다."
+    }
+  },
+  "missions": {
+    "간도": [
+      {
+        "name": "현금 수송대 습격",
+        "foes": ["inf", "guard", "cav", "off"],
+        "d": "은행권을 실은 수송대가 용정으로 간다. 큰돈을 얻지만 경계가 심해진다.",
+        "bonus": {"funds": 90, "heat": 10}
+      },
+      {"name": "순찰대 기습", "foes": ["inf", "inf", "guard"], "d": "국경 산길을 지나는 순찰대를 친다."},
+      {"name": "밀정 호위대 추격", "foes": ["guard", "guard", "inf"], "d": "밀정들을 호위해 국경을 넘으려는 군인들을 쫓는다."},
+      {"name": "국경 수비대 기습", "foes": ["inf", "inf", "guard"], "d": "두만강 나루를 지키는 수비대를 친다."}
+    ],
+    "서간도": [
+      {"name": "군수품 수송대 습격", "foes": ["inf", "inf", "jmg"], "d": "압록강을 건너온 물자를 나르는 수송대를 친다."},
+      {"name": "기병 정찰대 매복", "foes": ["cav", "cav", "inf"], "d": "숲길에서 기병대를 기다린다."}
+    ],
+    "만주": [
+      {"name": "철도 수비대 기습", "foes": ["inf", "inf", "jmg"], "d": "남만주철도를 따라 도는 수비대를 친다."},
+      {"name": "군용 열차 호위대 습격", "foes": ["inf", "guard", "gun"], "d": "역에 멈춘 열차에서 내린 호위대를 친다."}
+    ],
+    "연해주": [
+      {"name": "무기 수송로 확보", "foes": ["inf", "cav", "inf"], "d": "사들인 무기가 지나갈 길을 연다."},
+      {"name": "빼앗긴 무기 탈환", "foes": ["inf", "jmg", "inf"], "d": "빼앗긴 무기를 실어 나르는 부대를 친다."}
+    ],
+    "국내": [
+      {"name": "수비대 순찰로 매복", "foes": ["guard", "guard", "guard", "inf"], "d": "고을을 억누르는 일본군 수비대를 산길에서 기다린다."},
+      {"name": "호송대 차단", "foes": ["guard", "inf", "inf", "off"], "d": "체포된 동지를 옮기는 호송대를 막는다."}
+    ],
+    "상하이": [],
+    "중국": [
+      {"name": "철도 차단", "foes": ["inf", "inf", "gun", "off"], "d": "점령지로 병력을 나르는 군용 열차의 호위대를 친다."},
+      {
+        "name": "탄약 수송대 습격",
+        "foes": ["inf", "inf", "guard"],
+        "d": "전선으로 탄약을 나르는 수송대를 친다."
+      }
+    ]
+  },
+  "missionReward": {
+    "간도": {"funds": 28, "rep": 5, "morale": 4, "rel0": 4, "heat": 7},
+    "서간도": {"funds": 28, "rep": 5, "morale": 4, "rel1": 6, "horse": 1, "heat": 7},
+    "만주": {"funds": 34, "rep": 6, "morale": 4, "horse": 1, "heat": 9},
+    "연해주": {"funds": 22, "rep": 5, "morale": 3, "arms": 1, "rel2": 5, "heat": 7},
+    "국내": {"funds": 45, "rep": 10, "morale": 6, "rel2": 4, "heat": 15},
+    "중국": {"funds": 34, "rep": 8, "morale": 4, "sup:cn": 1, "heat": 9}
+  }
+}

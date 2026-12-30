@@ -1,0 +1,6 @@
+{
+    "name": "IndependenceWar.Runtime",
+    "rootNamespace": "IndependenceWar",
+    "references": ["IndependenceWar.Core"],
+    "autoReferenced": true
+}

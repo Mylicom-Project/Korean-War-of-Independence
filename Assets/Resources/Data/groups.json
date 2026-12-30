@@ -1,0 +1,27 @@
+{
+  "relationGroups": {
+    "rel0": ["gunjeong", "hong", "gukmin", "dodok"],
+    "rel1": ["seoro", "dokrip"],
+    "rel2": ["imsi", "gukhoe"]
+  },
+  "relationNames": {
+    "rel0": "북간도 단체 관계",
+    "rel1": "서간도 단체 관계",
+    "rel2": "임정·연해주 관계"
+  },
+  "nearby": {
+    "bongo": ["dodok", "hong", "gukmin"],
+    "baek": ["gunjeong", "hong", "gukmin"]
+  },
+  "called": {
+    "bongo": ["dodok", "hong", "gukmin"],
+    "baek": ["gunjeong", "hong", "gukmin"],
+    "milsan": ["gunjeong", "hong", "gukmin", "dodok", "seoro"]
+  },
+  "holdTo": {
+    "봉오동": 8,
+    "왕청": 16,
+    "명월구": 17,
+    "밀산": 21
+  }
+}

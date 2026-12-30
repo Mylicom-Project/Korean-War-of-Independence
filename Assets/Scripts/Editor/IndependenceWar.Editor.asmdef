@@ -1,0 +1,7 @@
+{
+    "name": "IndependenceWar.Editor",
+    "rootNamespace": "IndependenceWar.Editor",
+    "references": ["IndependenceWar.Core", "IndependenceWar.Runtime"],
+    "includePlatforms": ["Editor"],
+    "autoReferenced": true
+}

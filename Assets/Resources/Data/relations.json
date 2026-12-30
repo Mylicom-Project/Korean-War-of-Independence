@@ -1,0 +1,225 @@
+{
+  "bonds": [
+    {
+      "a": "choi",
+      "b": "kang",
+      "why": "산을 아는 사이"
+    },
+    {
+      "a": "seo",
+      "b": "hong",
+      "why": "장부를 맡긴 사이"
+    },
+    {
+      "a": "jang",
+      "b": "han",
+      "why": "스승과 제자"
+    },
+    {
+      "a": "oh",
+      "b": "lim",
+      "why": "노동회 동무"
+    },
+    {
+      "a": "ma",
+      "b": "lman",
+      "why": "말을 나눠 탄 사이"
+    },
+    {
+      "a": "cho",
+      "b": "shin",
+      "why": "모녀 같은 사이"
+    },
+    {
+      "a": "baek",
+      "b": "ryu",
+      "why": "사제의 연"
+    },
+    {
+      "a": "cheon",
+      "b": "do",
+      "why": "총을 고쳐 준 사이"
+    },
+    {
+      "a": "kim",
+      "b": "yoon",
+      "why": "오랜 연락책"
+    },
+    {
+      "a": "park",
+      "b": "choi",
+      "why": "국경을 함께 넘은 사이"
+    },
+    {
+      "a": "lee",
+      "b": "nam",
+      "why": "거래로 맺은 신뢰"
+    },
+    {
+      "a": "bae",
+      "b": "ko",
+      "why": "같은 배를 탄 사이"
+    },
+    {
+      "a": "noh",
+      "b": "eom",
+      "why": "씨름판의 인연"
+    },
+    {
+      "a": "goo",
+      "b": "seo",
+      "why": "쌀을 대 준 사이"
+    },
+    {
+      "a": "moon",
+      "b": "an",
+      "why": "신한촌의 벗"
+    },
+    {
+      "a": "cha",
+      "b": "ko",
+      "why": "무대의 인연"
+    },
+    {
+      "a": "jwajin",
+      "b": "beomseok",
+      "why": "믿고 맡기는 사이"
+    },
+    {
+      "a": "jindong",
+      "b": "unsan",
+      "why": "먼 친척"
+    },
+    {
+      "a": "seoil",
+      "b": "cheonmuk",
+      "why": "오래 뜻을 나눈 사이"
+    },
+    {
+      "a": "dongjin",
+      "b": "itak",
+      "why": "강을 함께 건넌 사이"
+    },
+    {
+      "a": "sangryong",
+      "b": "dongsam",
+      "why": "서로 말이 통하는 사이"
+    },
+    {
+      "a": "cheongcheon",
+      "b": "gyeongcheon",
+      "why": "말을 나눠 탄 사이"
+    },
+    {
+      "a": "donghwi",
+      "b": "baekrin",
+      "why": "밤새 다투고도 웃는 사이"
+    },
+    {
+      "a": "dongnyeong",
+      "b": "siyeong",
+      "why": "차를 나누는 벗"
+    },
+    {
+      "a": "beomdo",
+      "b": "kang",
+      "why": "산길을 함께 넘은 사이"
+    },
+    {
+      "a": "willow",
+      "b": "willow2",
+      "why": "같은 비행기를 고친 사이"
+    },
+    {
+      "a": "hawaii",
+      "b": "hawaii2",
+      "why": "같은 배를 타고 온 사이"
+    },
+    {
+      "a": "jang",
+      "b": "cheongcheon",
+      "why": "스승과 제자"
+    }
+  ],
+  "rivals": [
+    {
+      "a": "pi",
+      "b": "yoon",
+      "why": "쫓고 쫓기던 사이"
+    },
+    {
+      "a": "ma",
+      "b": "han",
+      "why": "마적과 군인"
+    },
+    {
+      "a": "baek",
+      "b": "nam",
+      "why": "의와 이의 다툼"
+    },
+    {
+      "a": "jang",
+      "b": "pi",
+      "why": "용납할 수 없는 과거"
+    },
+    {
+      "a": "hong",
+      "b": "oh",
+      "why": "금고와 침목"
+    }
+  ],
+  "leadSprites": {
+    "kim": "suit",
+    "park": "officer",
+    "lee": "suit",
+    "yoon": "woman",
+    "moon": "woman",
+    "jang": "officer",
+    "baek": "suit",
+    "nam": "suit",
+    "shin": "woman",
+    "han": "officer",
+    "cho": "woman",
+    "an": "woman",
+    "ryu": "suit",
+    "bae": "officer",
+    "hong": "suit",
+    "pi": "suit",
+    "cha": "woman",
+    "do": "mg",
+    "seo": "suit",
+    "seoil": "suit",
+    "jwajin": "officer",
+    "beomseok": "officer",
+    "cheonmuk": "suit",
+    "jangnyeong": "officer",
+    "jungso": "officer",
+    "beomdo": "scout",
+    "chunseon": "suit",
+    "anmu": "officer",
+    "sangryong": "suit",
+    "cheongcheon": "officer",
+    "dongsam": "suit",
+    "yeojun": "suit",
+    "palgyun": "officer",
+    "jahyeon": "woman",
+    "dongjin": "officer",
+    "itak": "suit",
+    "gyeongsin": "woman",
+    "donghwi": "suit",
+    "changho": "suit",
+    "dongnyeong": "suit",
+    "gimgu": "suit",
+    "baekrin": "officer",
+    "siyeong": "suit",
+    "wonbong": "suit",
+    "unhyeong": "suit",
+    "gyeongcheon": "officer",
+    "gumi": "suit",
+    "gumi2": "woman",
+    "willow": "officer",
+    "willow2": "scout",
+    "hawaii": "officer",
+    "hawaii2": "woman"
+  }
+}
