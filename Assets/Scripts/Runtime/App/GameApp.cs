@@ -91,9 +91,13 @@ namespace IndependenceWar
             continueButton = Btn("이어 하기", () => Run(Continue()), "tbtn");
             titleScreen.Add(El("title-in", Text("1920", "title-year strong"), Text("대한독립전쟁", "title-name strong"), El("title-rule"), Text("사람을 모으고, 뜻을 모아, 나라를 되찾는다.", "title-sub strong"),
                 El("title-menu", continueButton, Btn("새 이야기", () => Run(NewGame()), "tbtn"), Btn("하는 법", () => Run(Help()), "tbtn"))));
-            var sound = SoundButton(); sound.RemoveFromClassList("btn"); sound.AddToClassList("tbtn"); sound.style.position = Position.Absolute; sound.style.right = 24; sound.style.top = 20; titleScreen.Add(sound);
+            var sound = SoundButton(); sound.RemoveFromClassList("btn"); sound.AddToClassList("tbtn"); titleScreen.Add(El("title-set", WindowButton(), sound));
             Root.Add(titleScreen);
         }
+
+        /// <summary>전체 화면과 창 모드를 오간다.</summary>
+        void SwitchWindow() { if (Window.Fixed) Toast("화면 전환은 빌드한 게임에서 된다"); else Window.Toggle(); }
+        Button WindowButton() { var b = Btn(Window.Label, SwitchWindow, "tbtn sm"); b.schedule.Execute(() => b.text = Window.Label).Every(300); return b; }
 
         public Button SoundButton()
         {
@@ -162,12 +166,13 @@ namespace IndependenceWar
         public async Task Menu()
         {
             if (Game.Busy || Dialogs.IsOpen) return;
-            int i = await Dialogs.Show("메뉴", "", null, new VisualElement[0], new List<Choice> { Choice.Close("계속한다"), new Choice("저장한다"), new Choice("하는 법"), new Choice(Audio.Muted ? "소리 켜기" : "소리 끄기"), new Choice("저장하고 처음 화면으로"), new Choice("저장하고 게임을 끝낸다") }, "nar");
+            int i = await Dialogs.Show("메뉴", "", null, new VisualElement[0], new List<Choice> { Choice.Close("계속한다"), new Choice("저장한다"), new Choice("하는 법"), new Choice(Audio.Muted ? "소리 켜기" : "소리 끄기"), new Choice(Window.Label), new Choice("저장하고 처음 화면으로"), new Choice("저장하고 게임을 끝낸다") }, "nar");
             if (i == 1) await SaveAs();
             if (i == 2) await Help();
             if (i == 3) Audio.Toggle();
-            if (i == 4) { Save(); ToTitle(); }
-            if (i == 5)
+            if (i == 4) SwitchWindow();
+            if (i == 5) { Save(); ToTitle(); }
+            if (i == 6)
             {
                 Save();
 #if UNITY_EDITOR

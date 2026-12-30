@@ -91,7 +91,9 @@ namespace IndependenceWar.Core
             return lines;
         }
 
-        public int Upkeep() => Lord ? Round((G.Members / 3.2 + Mine().Aggregate(0.0, (a, i) => a + .8 + Man(i).Rank * .5)) * (Perk("seoro") ? .75 : 1) * Math.Pow(.9, Math.Min(4, G.Businesses.Count(b => b.Kind == "farm" && b.Shut == 0)))) : 0;
+        /// <summary>유지비의 크기. 병력 100명에 약 6.3, 동지 한 사람에 1.6과 직급마다 1이 든다.</summary>
+        const double UpkeepRate = 2;
+        public int Upkeep() => Lord ? Round(UpkeepRate * (G.Members / 3.2 + Mine().Aggregate(0.0, (a, i) => a + .8 + Man(i).Rank * .5)) * (Perk("seoro") ? .75 : 1) * Math.Pow(.9, Math.Min(4, G.Businesses.Count(b => b.Kind == "farm" && b.Shut == 0)))) : 0;
         /// <summary>문을 연 병원이 있으면 부상자가 한 턴 빨리 낫는다.</summary>
         bool Clinic => G.Businesses.Any(b => b.Kind == "clinic" && b.Shut == 0);
         const int ClinicFavor = 60, GiftFavor = 40;

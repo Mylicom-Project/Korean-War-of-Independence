@@ -241,7 +241,7 @@ namespace IndependenceWar.Core
             if (United) return $"모든 깃발이 한자리에 모였습니다. {Finale.City}으로 갈 때입니다. 양주나 수원, 인천으로 숨어들면 공격할 수 있습니다.";
             var low = Finale.Allies.Keys.OrderBy(SupportOf).First(); var lone = Comrades.Where(f => !Allied(f)).Select(f => Fac(Root(f)).Short).Distinct().ToList();
             if (Joined >= 5) return $"손잡은 세력이 {Joined}/{JoinedTop}입니다. {string.Join(", ", lone)}까지 함께하면 {Finale.City}으로 올 일본군의 증원이 더 줄어듭니다. 병력이 넉넉하면 {Josa(Finale.City, "을", "를")} 노려 볼 만합니다.";
-            return SupportOf(low) < Cap.Cap ? $"{Finale.Allies[low].Name}의 지지가 아직 낮습니다. {(low == "us" ? "워싱턴이나 상하이" : "하얼빈이나 중국의 도시")}에 사람을 보내 교섭하십시오." : "사람이 넉넉합니다. 맞닿은 일본군 거점을 노려 볼 만합니다.";
+            return SupportOf(low) < Cap.Cap ? $"{Finale.Allies[low].Name}의 지지가 아직 낮습니다. {(low == "us" ? "워싱턴이나 상하이" : "하얼빈이나 중국의 도시")}에 사람을 보내 교섭하십시오." : "사람이 넉넉합니다. 육로로 이어진 일본군 거점을 노려 볼 만합니다.";
         }
 
         static readonly Dictionary<string, string> DutySpot = new Dictionary<string, string> { ["funds"] = "money", ["members"] = "admin", ["hire"] = "admin", ["drill"] = "state", ["intel"] = "state", ["arms"] = "state", ["win"] = "state", ["sweep"] = "state", ["rep"] = "foreign", ["dip"] = "foreign", ["ally"] = "foreign", ["strike"] = "state", ["teach"] = "admin" };

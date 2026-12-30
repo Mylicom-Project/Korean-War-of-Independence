@@ -13,8 +13,8 @@ namespace IndependenceWar
         /// <summary>직접 저장하는 자리는 1번부터 이 번호까지다. 아홉 자리를 모두 채워 둔 옛 기록은 9번도 그대로 보인다.</summary>
         public static int Slots => Exists(Manual + 1) ? Manual + 1 : Manual;
         static string folder;
-        /// <summary>기록을 두는 폴더. 시험할 때는 다른 곳으로 바꾸어 실제 기록을 건드리지 않는다.</summary>
-        public static string Folder { get => folder ?? Application.persistentDataPath; set => folder = value; }
+        /// <summary>기록을 두는 폴더. 편집기에서 하던 이야기가 빌드한 게임에 보이지 않게 서로 다른 곳을 쓴다. 시험할 때는 다른 곳으로 바꾸어 실제 기록을 건드리지 않는다.</summary>
+        public static string Folder { get => folder ?? (Application.isEditor ? Application.persistentDataPath : Path.Combine(Application.persistentDataPath, "saves")); set => folder = value; }
 
         static string PathOf(int slot) => Path.Combine(Folder, slot == Auto ? "save_auto.json" : $"save_{slot}.json");
         public static bool Exists(int slot) => File.Exists(PathOf(slot));
@@ -22,7 +22,7 @@ namespace IndependenceWar
 
         public static bool Write(int slot, string json) => Try("저장하지 못했습니다", () =>
         {
-            string path = PathOf(slot), temp = path + ".tmp"; File.WriteAllText(temp, json);
+            string path = PathOf(slot), temp = path + ".tmp"; Directory.CreateDirectory(Folder); File.WriteAllText(temp, json);
             if (File.Exists(path)) File.Replace(temp, path, null); else File.Move(temp, path);
         });
 

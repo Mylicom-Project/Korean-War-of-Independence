@@ -166,7 +166,11 @@ namespace IndependenceWar.Core
         }
 
         // ── 셈 ──
-        public List<string> Raidable() => Where.Where(l => Risky(l) && (l == G.Location || Pl(G.Location).Adjacent.Contains(l))).ToList();
+        /// <summary>바닷길을 뺀 이웃 고을</summary>
+        IEnumerable<string> ByLand(string l) => Pl(l).Adjacent.Where(n => !Pl(l).Sea.Contains(n));
+        /// <summary>부대가 걸어서 그 거점으로 쳐들어갈 수 있는 고을. 일본군이 없는 곳이어야 한다. 배를 타거나 숨어들어 적의 땅 한가운데를 칠 수는 없다.</summary>
+        public List<string> Front(string l) => ByLand(l).Where(n => !Risky(n)).ToList();
+        public List<string> Raidable() => Where.Where(l => Risky(l) && (l == G.Location || ByLand(G.Location).Contains(l)) && Front(l).Count > 0).ToList();
         public int UnifyChance(string f) => Round(Clamp(12 + ((Rel(f) ?? 0) - 75) * 1.5 + Math.Min(150, G.Rep) * .2 - MergedCount * 7 + (Me.Stats[4] - 60) * .3, 5.0, 95.0));
         public int TrainChance(int n) => Round(Clamp(62 - (Me.Stats[n] - 50) * .8, 8.0, 70.0));
         /// <summary>새 단체에 함께할 수 있는 사람. 어디에 있든 친밀도만 넘으면 된다. 단체를 이끄는 대표와 일본 쪽 인물은 빠진다.</summary>
@@ -195,11 +199,11 @@ namespace IndependenceWar.Core
                     Detail = () => { var m = MissionAt(L()); return m != null && m.Wait == 0 ? $"{m.Def.Name}. 적 {m.Units}개 부대 안팎" : ""; },
                     Blocked = () => { var m = MissionAt(L()); return !HasFaction ? "단체에 들어가야 한다" : m == null ? "이곳에는 칠 곳이 없다" : m.Wait > 0 ? $"{m.Wait}턴 뒤 새 작전" : G.Members < 4 ? "대원이 모자란다" : ""; },
                 },
-                ["siege"] = new ActionDef("거점 공격", 3, 30, "맞닿은 일본군 거점을 쳐서 고을을 우리 세력권에 넣는다. 본부를 옮길 수도 있다")
+                ["siege"] = new ActionDef("거점 공격", 3, 30, "육로로 이어진 일본군 거점을 쳐서 고을을 우리 세력권에 넣는다. 본부를 옮길 수도 있다")
                 {
                     Gain = () => Up("고을을 세력권에 편입") + (Raidable().Count > 0 ? Describe(SiegeReward(Raidable()[0])) : ""),
-                    Detail = () => Raidable().Count > 0 ? string.Join(", ", Raidable().Select(l => $"{l} 적 약 {Defenders(l)}명")) : "맞닿은 일본군 거점이 없다",
-                    Blocked = () => !May("siege") ? "참모장부터 할 수 있다" : Raidable().Count == 0 ? "맞닿은 일본군 거점이 없다" : G.Members < 14 ? "대원 140명이 필요하다" : "",
+                    Detail = () => Raidable().Count > 0 ? string.Join(", ", Raidable().Select(l => $"{l} 적 약 {Defenders(l)}명")) : "육로로 칠 수 있는 일본군 거점이 없다",
+                    Blocked = () => !May("siege") ? "참모장부터 할 수 있다" : Raidable().Count == 0 ? "육로로 칠 수 있는 일본군 거점이 없다" : G.Members < 14 ? "대원 140명이 필요하다" : "",
                 },
                 ["raid"] = new ActionDef("친일 부호 습격", 2, 10, "부대를 이끌고 친일 부호의 재산을 되찾는다. 전투를 치른다")
                 {
@@ -558,7 +562,7 @@ namespace IndependenceWar.Core
         async Task<bool> Siege()
         {
             var L = Raidable();
-            var req = new ModalRequest { Title = "어디를 공격할 것인가", Date = G.Location, Art = "march", Text = "일본군 거점을 쳐서 고을을 우리 세력권에 넣는다. 이겨도 일본군이 곧 되찾으러 온다. 정면으로 붙는 만큼 위험이 크다. 국내에서는 손잡은 단체와 중국 세력이 많을수록 함께 싸우는 부대가 늘고, 일본군의 증원이 줄어든다." };
+            var req = new ModalRequest { Title = "어디를 공격할 것인가", Date = G.Location, Art = "march", Text = "일본군 거점을 쳐서 고을을 우리 세력권에 넣는다. 이겨도 일본군이 곧 되찾으러 온다. 정면으로 붙는 만큼 위험이 크다. 부대는 육로로만 나아간다. 국내에서는 손잡은 단체와 중국 세력이 많을수록 함께 싸우는 부대가 늘고, 일본군의 증원이 줄어든다." };
             foreach (var x in L) req.Choices.Add(new Choice(x, $"{(Pl(x).Thrust != "" && x != Finale.City ? "국내 진공의 목표. " : "")}적 {SiegeUnits(x)}개 부대, 약 {Defenders(x)}명. {Describe(SiegeReward(x))}{(Rally(x) > 0 ? Up($"연합 부대 {Rally(x)}개가 함께 싸움") : "")}{(Relief(x) > 0 ? Dn($"일본군 증원 {Relief(x)}개 부대") : "")}"));
             req.Choices.Add(Choice.Close("그만둔다"));
             int c = await View.Ask(req); if (c >= L.Count) return false;

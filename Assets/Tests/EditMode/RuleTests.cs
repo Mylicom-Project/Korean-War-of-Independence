@@ -213,7 +213,7 @@ namespace IndependenceWar.Tests
             {
                 var data = GameAssets.LoadData(); var view = new HeadlessView { Data = data }; var s = new GameSession(data, view, 4); s.Create(Options(mode, faction, city, "easy")); s.Begin().GetAwaiter().GetResult(); var met = new HashSet<int>();
                 view.Decide = r => { if (IsCouncil(r)) met.Add(s.G.Turn); return r.Choices.FindIndex(c => !c.Off); };
-                while (s.G.Turn < 31) { s.G.Morale = 70; s.G.Members = Math.Max(s.G.Members, 30); s.G.Heat = 0; s.EndTurn().GetAwaiter().GetResult(); Assert.AreEqual(s.G.Turn % 6 == 1 ? 6 : 6 - (s.G.Turn - 1) % 6, s.TurnsToCouncil); }
+                while (s.G.Turn < 31) { s.G.Morale = 70; s.G.Members = Math.Max(s.G.Members, 30); s.G.Funds = Math.Max(s.G.Funds, 60); s.G.Heat = 0; s.EndTurn().GetAwaiter().GetResult(); Assert.AreEqual(s.G.Turn % 6 == 1 ? 6 : 6 - (s.G.Turn - 1) % 6, s.TurnsToCouncil); }
                 foreach (var t in met) Assert.AreEqual(1, t % 6, $"{mode} {t}턴"); if (mode == "man") CollectionAssert.AreEquivalent(new[] { 7, 13, 19, 25, 31 }, met); else Assert.GreaterOrEqual(met.Count, 2, mode); // 대표의 회의는 뜻을 낼 동지가 둘은 있어야 열린다
             }
         }
@@ -1101,6 +1101,35 @@ namespace IndependenceWar.Tests
                 CollectionAssert.IsEmpty(s.G.Fallen);
             }
             Assert.Greater(hurt, held);
+        }
+
+        [Test]
+        public void 창은_화면보다_크지_않다()
+        {
+            Assert.AreEqual(new UnityEngine.Vector2Int(1600, 900), Window.Fit(1920, 1040)); foreach (var (w, h) in new[] { (1366, 728), (1280, 680), (1600, 860) }) { var s = Window.Fit(w, h); Assert.Less(s.x, w); Assert.Less(s.y, h); Assert.That(s.x / (float)s.y, Is.EqualTo(16 / 9f).Within(.01f)); }
+        }
+
+        [Test]
+        public void 유지비는_병력에_비례한다()
+        {
+            var s = Start(Options("lord", "imsi", "", "normal"), 3); s.G.Members = 0; int none = s.Upkeep(); s.G.Members = 100; Assert.That(s.Upkeep() - none, Is.EqualTo(62.5).Within(1)); s.G.Members = 200; Assert.That(s.Upkeep() - none, Is.EqualTo(125).Within(1));
+        }
+
+        [Test]
+        public void 거점_공격은_육로로만_한다()
+        {
+            var s = Start(Options("lord", "imsi", "", "normal"), 3); var all = s.Data.Places.Keys.ToList(); List<string> At(string l) { s.G.Location = l; return s.Raidable(); }
+            Assert.IsEmpty(At("상하이"), "배로는 치지 못한다"); Assert.IsEmpty(At("인천"), "숨어들어 칠 수도 없다"); Assert.IsEmpty(At("수원").Where(l => l == "경성"));
+            CollectionAssert.Contains(At("관전"), "신의주"); CollectionAssert.DoesNotContain(At("신의주"), "평양");
+            foreach (var l in new[] { "신의주", "평양" }) { CollectionAssert.Contains(At(l), l, "길이 이어지면 칠 수 있다"); s.G.Owner[l] = ""; s.G.Taken[l] = 1; }
+            CollectionAssert.Contains(At("평양"), "경성"); CollectionAssert.Contains(At("평양"), "해주"); Assert.IsEmpty(At("상하이"));
+            // 어느 해의 판도에서든 국경에서 시작해 땅길로 국내의 모든 거점에 이를 수 있다
+            for (int turn = 1; turn <= 611; turn += 61)
+            {
+                var g = Start(Options("lord", "imsi", "", "normal"), 3); g.G.Turn = turn; var left = all.Where(l => g.Pl(l).Region == "국내").ToHashSet(); int before;
+                do { before = left.Count; foreach (var l in left.Where(x => g.Front(x).Count > 0).ToList()) { g.G.Owner[l] = ""; g.G.Taken[l] = turn; left.Remove(l); } } while (left.Count < before);
+                Assert.IsEmpty(left, turn + "턴");
+            }
         }
 
         [Test]

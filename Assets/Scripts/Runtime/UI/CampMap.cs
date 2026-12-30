@@ -183,6 +183,7 @@ namespace IndependenceWar
             var p = S.Pl(L); bool at = L == G.Location; int hops = S.Hops(G.Location, L); var folk = S.Folk(L); int jobs = G.Tasks.Count(x => x.Location == L && x.Kind != "move");
             var facts = El("facts"); void Fact(string k, string v) { if (v != "") facts.Add(Text($"<color={Ko.Gold}>{k}</color>  {v}", "small")); }
             Fact("13도", p.Province != "" ? $"{p.Province}의 중심 도시" : ""); Fact("국내 진공", p.Thrust); Fact("임시정부", p.Gov != null && p.Gov.At <= G.Turn ? p.Gov.Text + (L == S.SeatOf(S.Root("imsi")) ? ". 지금 이곳에 있다" : "") : "");
+            if (S.HasFaction && S.Risky(L)) { var from = S.Front(L); Fact("공격로", from.Count > 0 ? $"{string.Join(", ", from)}에서 육로로 칠 수 있다" : "육로로 이어진 고을을 먼저 되찾아야 칠 수 있다"); }
             var aims = AimsAt(L).ToList(); Fact("거사 목표", string.Join(", ", aims.Select(t => t.Name)));
             return El("placecard frame", El("body", El("row", Flag(S.FlagAt(L), "big"), El("grow", Text(L, "strong").Also(e => e.style.fontSize = 28), Text(S.SideName(L), "muted"))),
                 El("row", Btn(at ? "고을로 들어간다" : "고을을 살핀다", () => Open(false), "btn go grow"), at || (!S.CanGo(L) && !S.Busy) ? null : Btn2("이동", $"행동력 {hops}{(hops > G.Ap ? ", 여러 턴" : "")}", () => Travel(L), "btn grow", G.Ap > 0 && !S.Busy && !S.InJail)).Also(e => { e.style.marginTop = 10; e.style.alignItems = Align.Stretch; }),
