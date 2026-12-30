@@ -39,9 +39,11 @@ namespace IndependenceWar
 
         static readonly int[] AimRows = { 0, 1, 4, 5, 7, 9, 10, 11 };
         /// <summary>그 병사가 총을 겨눈 그림의 줄. 총이 없으면 -1</summary>
-        public static int AimRow(string kind) => System.Array.IndexOf(AimRows, UnitRow[kind]);
+        public static int AimRow(string kind) => kind == "horse" ? HorseRow : System.Array.IndexOf(AimRows, UnitRow[kind]);
         /// <summary>기관총을 겨눈 그림의 줄</summary>
         public static int MgRow => AimRows.Length;
+        /// <summary>말 위에서 소총을 겨눈 그림의 줄</summary>
+        public static int HorseRow => MgRow + 1;
         /// <summary>여러 각도로 총을 겨눈 그림. 각도와 총구 자리는 AimTable에 있다.</summary>
         public static Sprite Aim(int row, int col)
         {

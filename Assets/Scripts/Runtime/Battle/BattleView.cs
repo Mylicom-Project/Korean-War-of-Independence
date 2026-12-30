@@ -242,7 +242,7 @@ namespace IndependenceWar
 
         public async Task Shoot(BattleUnit a, BattleUnit t, bool melee, bool quick)
         {
-            Face(a, t.Pos); await Show(stage.At(a), stage.At(t)); if (stage == null) return; var p = TakeAim(a, t); await Wait(quick ? 40 : 150);
+            Face(a, t.Pos); await Show(stage.At(a), stage.At(t)); if (stage == null) return; var p = TakeAim(a, t); if (melee && a.Horse) p.Aim = null; await Wait(quick ? 40 : 150);
             Vector2 A = stage.At(a), T = stage.At(t);
             if (melee)
             {

@@ -1107,7 +1107,7 @@ namespace IndependenceWar.Tests
         public void 총은_어느_쪽이든_겨눈다()
         {
             Assert.AreEqual(-1, GameAssets.AimRow("mg")); foreach (var k in new[] { "rifle", "band", "scout", "ally", "suit", "woman", "officer", "inf", "guard" }) Assert.GreaterOrEqual(GameAssets.AimRow(k), 0, k);
-            Assert.IsTrue(GameAssets.Aim(GameAssets.MgRow, 11)); for (int row = 0; row <= GameAssets.MgRow; row++) for (int a = -90; a <= 90; a += 3) Assert.Less(UnityEngine.Mathf.Abs(BattleStage.Nearest(row, a > 0, a).turn), 29, $"{row}줄 {a}도");
+            Assert.AreEqual(-1, GameAssets.AimRow("cav")); Assert.IsTrue(GameAssets.Aim(GameAssets.HorseRow, 11)); for (int row = 0; row <= GameAssets.HorseRow; row++) for (int a = -90; a <= 90; a += 3) Assert.Less(UnityEngine.Mathf.Abs(BattleStage.Nearest(row, a > 0, a).turn), 29, $"{row}줄 {a}도");
         }
 
         [Test]

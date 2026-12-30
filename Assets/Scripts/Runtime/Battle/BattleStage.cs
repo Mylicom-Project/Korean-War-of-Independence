@@ -114,7 +114,7 @@ namespace IndependenceWar
             void Add(int man, Vector2 foot, float size, Vector2 tip) => L.Add((man, by + Spot(foot, f, back) + new Vector2(tip.x * f, tip.y) * size * Body));
             if (u.Gun == "mg") Add(0, Weapon, MgSize, Tip(GameAssets.MgRow, back, want) / AimTable.MgScale - new Vector2(0, .16f));
             else if (u.Gun == "cannon") Add(0, Weapon, GunSize, Rotate(back ? GunBack : GunFront, want - (back ? GunBackAngle : GunFrontAngle)) - new Vector2(0, .16f));
-            else if (u.Horse) for (int i = 0, m = Mathf.Clamp((n + 1) / 2, 1, 3); i < m; i++) Add(i, Place(Riders, i, m), 2.3f, back ? new Vector2(.2f, .72f) : new Vector2(.2f, .58f));
+            else if (u.Horse) for (int i = 0, m = Mathf.Clamp((n + 1) / 2, 1, 3); i < m; i++) Add(i, Place(Riders, i, m), 2.3f, Tip(GameAssets.HorseRow, back, want));
             else if (u.Boss) for (int i = 0; i < n; i++) Add(i, Guards[i], GuardSize, Tip(GameAssets.AimRow("inf"), back, want));
             else for (int i = 0; i < n; i++) { int row = GameAssets.AimRow(KindOf(u, i)); if (row >= 0) Add(i, Place(Foot, i, n), i > 0 ? 1.7f : 1.84f, Tip(row, back, want)); }
             if (L.Count == 0) Add(0, Vector2.zero, 1.84f, new Vector2(.2f, .5f)); // 총 없는 지휘관이 혼자 남았을 때
