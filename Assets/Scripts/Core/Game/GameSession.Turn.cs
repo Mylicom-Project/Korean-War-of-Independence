@@ -256,7 +256,7 @@ namespace IndependenceWar.Core
                 who = G.Men.TryGetValue(Leader, out var lm) && lm.Status != Status.Dead ? Leader : G_Hero; var d = G.Duty;
                 return (who, left <= 1 && left > 0 ? Data.Line(who, "soon") : d == null ? Data.Line(who, "stay", TurnsToCouncil) : d.Got < d.Need ? Data.DutyWords(who, d.Kind)[1] : Data.Line(who, "more", TurnsToCouncil));
             }
-            return (who, HostAt(G.Location) != "" ? $"여기에 {Fac(HostAt(G.Location)).Name}의 대표가 머물고 있군. 내무에 들러 가입하겠다고 말해 볼까." : "어느 단체의 대표를 찾아가 볼까. 아니면 뜻이 맞는 사람 둘과 돈을 모아 직접 단체를 세워도 좋겠지.");
+            return (who, HostAt(G.Location) != "" ? $"여기에 {Fac(HostAt(G.Location)).Name}의 대표가 머물고 있군. 내무에 들러 가입하겠다고 말해 볼까." : CanAct("raise") ? "함께할 사람도 돈도 모였다. 이제 내무에서 단체를 세울 수 있겠어." : "어느 단체의 대표를 찾아가 볼까. 아니면 아래의 조건을 갖추어 직접 단체를 세워도 좋겠지.");
         }
 
         /// <summary>세력권에 넣고 대원을 모집할 수 있는 가장 가까운 고을</summary>

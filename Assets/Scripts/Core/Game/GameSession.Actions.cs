@@ -488,6 +488,16 @@ namespace IndependenceWar.Core
         public const int FoundTrust = 60, FoundPeople = 2, FoundPurse = 50;
         const int FoundGift = 15, PoachCost = 4;
 
+        /// <summary>무소속일 때 늘 보여 주는 단체 설립 조건과 지금의 형편. 단체에 몸담았거나 갇혔거나 특수작전 중이면 비어 있다.</summary>
+        public List<(string name, string value, bool ok)> FoundNeeds()
+        {
+            var t = new List<(string, string, bool)>(); if (HasFaction || InJail || InOp) return t;
+            int pals = Pals().Count, ap = Actions["raise"].Ap; bool open = !Risky(G.Location);
+            t.Add(("소지금", $"{G.Purse}/{FoundPurse}", G.Purse >= FoundPurse)); t.Add(($"친밀도 {FoundTrust} 이상 동지", $"{pals}/{FoundPeople}명", pals >= FoundPeople));
+            t.Add(("고을", open ? $"{G.Location} 가능" : $"{Josa(G.Location, "은", "는")} 일본군 세력권이라 불가", open)); t.Add(("행동력", $"{G.Ap}/{ap}", G.Ap >= ap));
+            return t;
+        }
+
         /// <summary>새 단체에 함께할 사람을 고르고 이름을 지어 단체를 세운다. 사람은 어디에 있든 기별을 받고 모인다.
         /// 병력도 세력권도 없이 시작하므로, 대원을 모으고 빈 고을을 세력권에 넣어야 한다.</summary>
         async Task<bool> Found()

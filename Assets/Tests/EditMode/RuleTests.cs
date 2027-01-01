@@ -502,6 +502,16 @@ namespace IndependenceWar.Tests
         }
 
         [Test]
+        public void 무소속이면_단체_설립_조건을_알려_준다()
+        {
+            var s = Ready("normal", out var pals); var n = s.FoundNeeds(); Assert.AreEqual(4, n.Count); Assert.IsTrue(n.All(x => x.ok)); Assert.IsTrue(s.CanAct("raise")); StringAssert.Contains("세울 수 있겠", s.Advice().text);
+            s.G.Purse = GameSession.FoundPurse - 1; Assert.IsFalse(s.FoundNeeds()[0].ok); Assert.IsFalse(s.CanAct("raise")); s.G.Purse = 60;
+            foreach (var i in pals.Skip(1)) s.Man(i).Trust = GameSession.FoundTrust - 1; Assert.IsFalse(s.FoundNeeds()[1].ok); Assert.IsFalse(s.CanAct("raise")); foreach (var i in pals) s.Man(i).Trust = 70;
+            s.G.Location = s.Me.Location = "용정"; Assert.IsFalse(s.FoundNeeds()[2].ok); Assert.IsFalse(s.CanAct("raise")); s.G.Location = s.Me.Location = "연길";
+            s.G.Ap--; Assert.AreEqual(s.CanAct("raise"), s.FoundNeeds().All(x => x.ok)); Assert.IsEmpty(Start(Options("man", "hong", "", "normal"), 3).FoundNeeds());
+        }
+
+        [Test]
         public void 멀리_있는_사람을_골라_단체를_세운다()
         {
             foreach (var diff in new[] { "easy", "normal", "hard" })

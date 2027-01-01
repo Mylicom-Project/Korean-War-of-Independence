@@ -118,11 +118,19 @@ namespace IndependenceWar
             var want = S.Bound == "" ? S.Wanting : "";
             var head = mine ? $"<size=15><color={Ko.Muted}>맡은 임무</color></size>  {app.Data.Work.Duties[d.Kind].Name}  <color={(ok ? Ko.Good : Ko.Gold)}>{GameSession.Shown(d.Kind, d.Got)}/{GameSession.Shown(d.Kind, d.Need)}</color>" : S.InOp ? $"<size=15><color={Ko.Muted}>특수작전</color></size>  <color={Ko.Gold}>{S.OpName}</color>" : want != "" ? $"<size=15><color={Ko.Muted}>임무</color></size>  {want} 책임자 임명  <color={Ko.Gold}>{S.ErrandLeft}턴 남음</color>" : who != GameSession.G_Hero ? S.Name(who) : "";
             // 스스로 하는 생각이면 바로 왼쪽의 초상과 이름을 되풀이하지 않는다
-            footer.Add(El("say thin", who != GameSession.G_Hero ? Face(who) : null, El("grow", head != "" ? Text(head, "h") : null, Text(line, "p")), want != "" && S.Heads().Count > 0 ? Btn(mine ? $"{want} 책임자 고르기" : "책임자 고르기", () => Run(Forms.ChooseChief(app, want, Done)), "btn go sm", !S.Busy) : null, Jump(mine && !ok ? d.Kind : null)));
+            footer.Add(El("say thin", who != GameSession.G_Hero ? Face(who) : null, El("grow", head != "" ? Text(head, "h") : null, Text(line, "p"), Needs()), want != "" && S.Heads().Count > 0 ? Btn(mine ? $"{want} 책임자 고르기" : "책임자 고르기", () => Run(Forms.ChooseChief(app, want, Done)), "btn go sm", !S.Busy) : null, Jump(mine && !ok ? d.Kind : null)));
             var gems = El("gems"); for (int i = 0; i < app.Data.Balance.ActionPoints; i++) gems.Add(El("gem" + (i < G.Ap ? "" : " off")));
             footer.Add(El("aps", Text("행동력", "muted small"), gems));
             int idle = S.Lord ? S.Crew().Count(S.Idle) : 0;
             footer.Add(Btn2("턴 마침", (G.Ap > 0 ? $"행동력 {G.Ap}/{app.Data.Balance.ActionPoints}" : "행동 끝") + (idle > 0 ? $", 대기 {idle}명" : ""), EndTurn, "btn end" + (G.Ap == 0 && idle == 0 ? " go" : ""), !S.Busy));
+        }
+
+        /// <summary>무소속일 때 독백 아래에 적는 단체 설립 조건. 갖춘 것은 초록, 모자란 것은 붉은색이다.</summary>
+        VisualElement Needs()
+        {
+            var need = S.FoundNeeds(); if (need.Count == 0) return null;
+            var row = El("needs", Text("단체 설립 조건", "k")); foreach (var (name, value, ok) in need) row.Add(Text($"{name} <color={(ok ? Ko.Good : Ko.Bad)}>{value}</color>", "n"));
+            return row;
         }
 
         /// <summary>맡은 임무나 가던 길로 바로 데려가는 단추</summary>

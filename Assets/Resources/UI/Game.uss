@@ -144,6 +144,9 @@
 .say .ph { width: 58px; height: 70px; margin-right: 16px; }
 .say .h { font-size: 21px; -unity-font-definition: resource("Fonts/Head"); }
 .say .p { font-size: 17px; color: #dbcfb4; }
+.needs { flex-direction: row; align-items: center; margin-top: 7px; }
+.needs .k { font-size: 15px; color: #d9b36a; -unity-font-definition: resource("Fonts/Head"); margin-right: 16px; }
+.needs .n { font-size: 15px; color: #a89a7e; margin-right: 18px; }
 .aps { width: 126px; align-items: center; flex-shrink: 0; }
 .aps .gems { flex-direction: row; margin-top: 6px; }
 .gem { width: 25px; height: 25px; margin: 0 3px; background-image: resource("UI/gem"); }
