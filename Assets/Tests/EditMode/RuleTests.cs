@@ -1125,6 +1125,18 @@ namespace IndependenceWar.Tests
         }
 
         [Test]
+        public void 인물마다_말투와_전장_모습과_머무는_고을이_있다()
+        {
+            var d = GameAssets.LoadData(); var people = d.People.Values.Where(p => p.Id != "hero").ToList(); Assert.AreEqual(153, people.Count);
+            foreach (var p in people)
+            {
+                Assert.IsTrue(d.Places.ContainsKey(p.Location) || p.Lord, p.Name + " " + p.Location); Assert.IsTrue(string.IsNullOrEmpty(p.Faction) || d.Factions.ContainsKey(p.Faction), p.Name);
+                Assert.IsTrue(d.Dialogue.Voices.ContainsKey(p.Id), p.Name); Assert.AreEqual(5, p.Stats.Length, p.Name);
+                if (char.IsDigit(p.Id[1]) && p.Id[0] == 'n') { Assert.IsTrue(d.Relations.LeadSprites.ContainsKey(p.Id), p.Name); Assert.IsTrue(p.Real || p.Say != "", p.Name); }
+            }
+        }
+
+        [Test]
         public void 인물마다_초상이_있다()
         {
             var d = GameAssets.LoadData();
