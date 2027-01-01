@@ -920,6 +920,13 @@ namespace IndependenceWar.Tests
         }
 
         [Test]
+        public void 커서는_단추와_빈_곳에서_모양이_다르다()
+        {
+            foreach (var k in Pointer.Tips) { var t = Pointer.Art(k.Key); Assert.IsNotNull(t, k.Key); Assert.AreEqual(32, t.width); Assert.AreEqual(32, t.height); Assert.IsTrue(t.isReadable, k.Key); Assert.Greater(t.GetPixel((int)k.Value.x, 31 - (int)k.Value.y).a, .5f, k.Key + ": 가리키는 점이 그림 밖이다"); }
+            Assert.IsFalse(Pointer.Pressable(null, UnityEngine.Vector2.zero));
+        }
+
+        [Test]
         public void 직접_하는_임무도_턴이_지나야_끝난다()
         {
             void End(GameSession z) => z.EndTurn().GetAwaiter().GetResult();

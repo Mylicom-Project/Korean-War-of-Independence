@@ -49,6 +49,9 @@ namespace IndependenceWar
         float MaxZoom => Mathf.Max(MinZoom, Zone.MaxZoom);
         Vector2 Spot(string l) => new Vector2(S.Pl(l).X / 100 * Zone.Width, S.Pl(l).Y / 100 * Zone.Height) * zoom;
 
+        /// <summary>지도를 끌고 있는가</summary>
+        public bool Dragging => Visible && drag && dragged;
+
         void BindDrag()
         {
             // 고을을 누르면 지도를 새로 그리면서 단추가 사라져 손을 뗀 신호가 오지 않을 수 있다. 그래서 움직일 때마다 아직 누르고 있는지 본다.

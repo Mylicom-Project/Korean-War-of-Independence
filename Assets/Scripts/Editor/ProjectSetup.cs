@@ -21,12 +21,21 @@ namespace IndependenceWar.Editor
 
         static void Ready()
         {
-            if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return; Dress();
             if (!File.Exists(ScenePath)) { if (Application.isBatchMode) return; Build(); }
             var main = AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath);
             EditorSceneManager.playModeStartScene = EditorPrefs.GetBool(AnyScene, false) ? null : main;
             var now = EditorSceneManager.GetActiveScene(); // 처음 열면 빈 씬이 떠 있다
             if (!Application.isBatchMode && main && string.IsNullOrEmpty(now.path) && !now.isDirty) EditorSceneManager.OpenScene(ScenePath);
+        }
+
+        /// <summary>실행 파일의 아이콘과 처음 뜰 때의 커서를 맞춘다. 작은 크기에는 무늬를 줄인 그림을 쓴다.</summary>
+        public static void Dress()
+        {
+            Texture2D Load(string p) => AssetDatabase.LoadAssetAtPath<Texture2D>(p); var big = Load("Assets/Icon/icon.png"); var small = Load("Assets/Icon/icon_small.png"); var arrow = Load("Assets/Resources/UI/Cursor/cur_arrow.png"); if (!big || !small || !arrow) return;
+            var to = UnityEditor.Build.NamedBuildTarget.Standalone; var want = PlayerSettings.GetIconSizes(to, IconKind.Any).Select(n => n > 64 ? big : small).ToArray();
+            if (!PlayerSettings.GetIcons(to, IconKind.Any).SequenceEqual(want)) PlayerSettings.SetIcons(to, want, IconKind.Any);
+            if (PlayerSettings.defaultCursor != arrow) { PlayerSettings.defaultCursor = arrow; PlayerSettings.cursorHotspot = Pointer.Tips["arrow"]; }
         }
 
         [MenuItem(Menu + "메인 씬 열기", priority = 0)]

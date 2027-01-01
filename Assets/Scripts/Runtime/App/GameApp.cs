@@ -54,7 +54,7 @@ namespace IndependenceWar
             curtain = El("fill curtain hidden", curtainDate = Text("", "strong d"), curtainName = Text("", "n"), curtainRule = El("r"), curtainText = Text("", "t")); curtain.pickingMode = PickingMode.Position; Root.Add(curtain);
             toastText = Text("", "frame"); toast = El("toast", toastText); toast.pickingMode = PickingMode.Ignore; Root.Add(toast);
             Root.RegisterCallback<PointerDownEvent>(_ => HideToast(), TrickleDown.TrickleDown); // 가운데를 가리므로 어디든 누르면 바로 걷힌다
-            BindTooltip();
+            BindTooltip(); Pointer.Clear(); Pointer.Show("arrow"); Root.RegisterCallback<PointerMoveEvent>(e => mouse = e.position, TrickleDown.TrickleDown);
             ToTitle();
             if (!SaveStore.Noticed) Run(Notice());
         }
@@ -81,9 +81,14 @@ namespace IndependenceWar
             Root.RegisterCallback<PointerDownEvent>(_ => tip.AddToClassList("hidden"), TrickleDown.TrickleDown);
         }
 
+        Vector2 mouse;
+        /// <summary>마우스 밑에 있는 것에 맞춰 커서를 바꾼다. 화면이 저절로 바뀌어도 맞도록 매번 본다.</summary>
+        void DressPointer() => Pointer.Show(Covered ? "arrow" : Battle.Dragging || Camp.Dragging ? "grab" : Pointer.Pressable(Root.panel, mouse) ? "point" : Battle.Targeting && !Dialogs.IsOpen ? "target" : "arrow");
+        void OnDestroy() => Pointer.Clear();
+
         void Update()
         {
-            Clock.Tick(Time.deltaTime);
+            Clock.Tick(Time.deltaTime); DressPointer();
             if (toastUntil > 0 && Time.time > toastUntil) HideToast();
             bool typing = Root.panel?.focusController?.focusedElement is VisualElement f && (f is TextField || f.GetFirstAncestorOfType<TextField>() != null);
             if (Covered) return;

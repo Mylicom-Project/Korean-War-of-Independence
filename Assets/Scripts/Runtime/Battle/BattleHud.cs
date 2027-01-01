@@ -49,6 +49,11 @@ namespace IndependenceWar
             });
         }
 
+        /// <summary>전장을 끌고 있는가</summary>
+        public bool Dragging => Active && down && dragging;
+        /// <summary>마우스가 지금 칠 수 있는 적 위에 있는가</summary>
+        public bool Targeting => Active && stage != null && sim != null && !sim.Busy && forecast != null && stage.TargetUnits != null && stage.TargetUnits.Contains(forecast);
+
         void ShowHud(string time)
         {
             hud.RemoveFromClassList("hidden"); title.text = def.Name + (string.IsNullOrEmpty(def.Date) ? "" : $"  <size=16><color={Ko.Muted}>{def.Date}</color></size>");
