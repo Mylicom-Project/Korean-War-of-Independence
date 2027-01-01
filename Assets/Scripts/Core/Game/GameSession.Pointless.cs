@@ -13,7 +13,7 @@ namespace IndependenceWar.Core
         /// <summary>돈과 행동력, 신분이 모자란 것과는 다르다. 할 수 있더라도 얻을 것이 없으면 true</summary>
         public bool Pointless(string k, string loc)
         {
-            var rich = Data.Economy.Rich;
+            using var here = At(loc); var rich = Data.Economy.Rich;
             switch (k)
             {
                 // 특수작전

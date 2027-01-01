@@ -82,6 +82,9 @@ namespace IndependenceWar.Core
             return squad;
         }
 
+        /// <summary>마지막 전투에 나갔다가 남은 병력과 군마, 기관총</summary>
+        (int men, int horses, int mg) force;
+
         /// <summary>출전 준비부터 결산까지. 물러나면 null</summary>
         async Task<BattleResult> Fight(BattleDef def0)
         {
@@ -94,7 +97,7 @@ namespace IndependenceWar.Core
             var r = await View.Fight(def, squad, new BattleOptions { FoeMen = Diff.Hp + grow, FoeAttack = Diff.Atk + grow * .5, Ambush = p.Ambush }, R);
             G.Taught = true; View.Music("camp");
             G.Battles++; G.Kills += r.Kills;
-            int lost = Math.Min(Round(r.Lost / 10.0 * (r.Win ? .42 : .7) * (p.SafeRoad ? .6 : 1)), (int)Math.Ceiling(G.Members * (r.Win ? .4 : .55))); G.Members -= lost;
+            int lost = Math.Min(Round(r.Lost / 10.0 * (r.Win ? .42 : .7) * (p.SafeRoad ? .6 : 1)), (int)Math.Ceiling(G.Members * (r.Win ? .4 : .55))); G.Members -= lost; force = (Clamp(p.Used - lost, 0, G.Members), Math.Min(G.Horses, p.Slots.Where(z => z.Arm == "horse").Sum(z => z.Troops)), Math.Min(G.Mg, p.Slots.Count(z => z.Arm == "mg")));
             var lines = new List<string>();
             foreach (var u in squad) if (u.PersonId != "" && u.PersonId != G_Hero && !u.Guest) Aftermath(u.PersonId, r, p.SafeRoad, lines);
             if (r.Down.Contains(G_Hero)) { G.Tired = true; Apply(new Effects { ["morale"] = -5 }, true); lines.Add("당신도 다쳤다. 다음 턴 행동력이 1 줄어든다."); }

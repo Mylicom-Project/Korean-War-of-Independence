@@ -64,13 +64,13 @@ namespace IndependenceWar.Core
             foreach (var f in Data.FactionIds) g.Factions[f] = NewState(f);
             foreach (var f in Data.KoreanFactions) { g.Hq[f] = Data.Factions[f].Home; g.Guards[f] = Pl(Data.Factions[f].Home).Garrison; }
             foreach (var i in new[] { "kang", "shin", "eom" }) g.Men[i].Status = Status.Found;
-            G = g;
+            G = g; Link();
             var me = Me; me.Status = Status.Me; me.Location = g.Location; me.Trust = 100; me.Merit = 0; me.Rank = 0; me.Faction = "";
             if (Lord)
             {
                 g.FactionId = "me"; g.Funds = 130; g.Members = 12; g.Relations = StartRelations("me");
                 if (g.Location == "밀산") { g.Funds += 50; g.Members += 5; g.Men["goo"].Status = Status.Found; g.Men["goo"].Will = 20; } // 외진 곳에서 시작하는 값
-                g.Hq["me"] = g.Location; g.Guards["me"] = 5; g.Base[g.Location] = 35; me.Faction = "me";
+                g.Taken[g.Location] = g.Turn; g.Base[g.Location] = 35; me.Faction = "me";
                 foreach (var (i, t) in new[] { ("choi", 52), ("yoon", 62), ("seo", 50) }) { var m = g.Men[i]; m.Status = Status.In; m.Faction = "me"; m.Trust = t; m.Location = g.Location; }
             }
             else
@@ -106,13 +106,13 @@ namespace IndependenceWar.Core
         void Stow()
         {
             if (!HasFaction || G.FactionId == "me") return;
-            var r = G.Factions[G.FactionId]; CopyResources(G, r); r.Relations = G.Relations;
+            var r = G.Factions[G.FactionId]; CopyResources(StoreOf(OurSeat), r); r.Funds = AllFunds; r.Members = Troops; r.Horses = Total("horse"); r.Mg = Total("mg"); r.Relations = G.Relations;
         }
 
         void Enroll(string f)
         {
             var r = G.Factions[f];
-            G.FactionId = f; Me.Faction = f; CopyResources(r, G);
+            G.FactionId = f; Me.Faction = f; CopyResources(r, StoreOf(OurSeat));
             G.Relations = r.Relations ?? StartRelations(f);
             G.Allies = Data.FactionIds.Where(k => Rel(k) >= 50).ToList();
             Regroup();
@@ -126,12 +126,13 @@ namespace IndependenceWar.Core
             var f = G.FactionId; if (f == "") return;
             var old = Mine(); Stow(); G.Tasks.Clear();
             foreach (var i in old) { Man(i).Task = 0; Trust(i, -15); }
-            G.Chiefs.Clear();
+            G.Chiefs.Clear(); var seat = OurSeat;
             foreach (var m in G.Men.Values) m.Post = "";
-            LetGo(); G.Moved = 0; if (f == "me") { G.Hq.Remove("me"); G.Guards.Remove("me"); foreach (var i in old) Man(i).Faction = ""; }
+            LetGo(); if (f != "me" && Lord) G.Hq[f] = seat != "" ? seat : Risky(HomeOf(f)) ? Refuge(HomeOf(f)) : HomeOf(f); // 떠난 뒤에도 단체는 남는다
+            if (f == "me") { G.Hq.Remove("me"); G.Guards.Remove("me"); foreach (var i in old) Man(i).Faction = ""; }
             G.Budding = false; G.FactionId = ""; Me.Faction = ""; Me.Rank = Math.Max(0, Me.Rank - 2); Me.Merit = Posts[Me.Rank].Merit;
-            G.Duty = null; G.LeftFactions[f] = G.Turn; G.Pacts.Clear(); foreach (var k in G.Next.Keys.Where(k => k.Contains(":")).ToList()) G.Next.Remove(k);
-            G.Funds = G.Members = G.Arms = G.Drill = G.Horses = G.Mg = 0; G.Morale = 65;
+            G.Duty = null; G.Errand = null; G.LeftFactions[f] = G.Turn; G.Pacts.Clear(); foreach (var k in G.Next.Keys.Where(k => k.Contains(":")).ToList()) G.Next.Remove(k);
+            foreach (var x in G.Stores.Values) x.Empty(); G.Convoys.Clear();
             G.Relations = new Dictionary<string, int>(); G.Businesses.Clear(); Regroup();
         }
     }

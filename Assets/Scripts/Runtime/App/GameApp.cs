@@ -56,6 +56,14 @@ namespace IndependenceWar
             Root.RegisterCallback<PointerDownEvent>(_ => HideToast(), TrickleDown.TrickleDown); // 가운데를 가리므로 어디든 누르면 바로 걷힌다
             BindTooltip();
             ToTitle();
+            if (!SaveStore.Noticed) Run(Notice());
+        }
+
+        /// <summary>처음 켰을 때의 안내문. 확인을 눌러야 걷히고, 그 뒤로는 다시 보이지 않는다.</summary>
+        async Task Notice()
+        {
+            await Dialogs.Show("안내", "", null, new[] { Text(HelpText.Notice, "p") }, new List<Choice> { new Choice("확인", style: Choice.Must) });
+            SaveStore.Noticed = true;
         }
 
         /// <summary>마우스를 올리면 짧은 설명을 띄운다.</summary>
@@ -187,6 +195,8 @@ namespace IndependenceWar
         public bool Headless => false;
         public Task<int> Ask(ModalRequest r) => Dialogs.Ask(r);
         public Task<bool> Muster(MusterPlan plan) => MusterDialog.Run(this, plan);
+
+        public Task<bool> Haul(HaulPlan plan) => HaulDialog.Run(this, plan);
 
         public Task<List<string>> PickFounders(List<string> people, int min) => Forms.PickFounders(this, people, min);
 

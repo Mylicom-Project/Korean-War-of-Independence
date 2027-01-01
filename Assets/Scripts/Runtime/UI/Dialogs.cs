@@ -28,8 +28,9 @@ namespace IndependenceWar
             var body = new List<VisualElement>();
             foreach (var p in (r.Text ?? "").Split('\n')) if (p != "") body.Add(Text(p, "p"));
             foreach (var b in r.Blocks) body.Add(BlockView.Build(b));
-            string size = r.Style.Contains("end") ? "wide end" : r.Style.Contains("picks") ? "mid" : r.Style.Contains("wide") ? "wide" : r.Style.Contains("nar") ? "nar" : "";
-            return Show(r.Title, r.Date, r.Art, body, r.Choices, size, r.Style.Contains("picks"));
+            bool picks = r.Style.Contains("picks") && r.Choices.Any(c => !c.Off && !c.Back && !c.Style.Contains("bar")); // 늘어놓고 고를 것이 없으면 글의 길이에 맞춘다
+            string size = r.Style.Contains("end") ? "wide end" : picks ? "mid" : r.Style.Contains("wide") ? "wide" : r.Style.Contains("nar") ? "nar" : "";
+            return Show(r.Title, r.Date, r.Art, body, r.Choices, size, picks);
         }
 
         /// <summary>창의 차림은 어디서나 같다. 제목은 위, 닫기는 오른쪽 위, 고를 것은 가운데, 확인과 보내기는 아래 오른쪽.</summary>
@@ -50,13 +51,14 @@ namespace IndependenceWar
                 else { b = Tile("btn line " + c.Style, () => Close(n), "click", c.Who != null ? Face(c.Who) : null, El("col", Text(c.Text, "t"), Caption(c.Sub))); list.Add(b); }
                 b.SetEnabled(!c.Off); buttons.Add(b); if (!c.Back) plain.Add(b);
             }
-            esc = prev ?? shut ?? (buttons.Count == 1 ? buttons[0] : null);
+            esc = prev ?? shut ?? (buttons.Count == 1 && choices[0].Style != Choice.Must ? buttons[0] : null);
             if (!string.IsNullOrEmpty(art))
             {
                 if (art == "village" && App.Game?.G != null && App.Game.Season == "winter") art = "villagesnow";
                 Box.Add(Image(GameAssets.Scene(art), "art" + (list.childCount > 1 ? " short" : "")));
             }
-            if (!string.IsNullOrEmpty(date) || !string.IsNullOrEmpty(title)) Box.Add(El("top" + (shut != null && string.IsNullOrEmpty(art) ? " room" : ""), string.IsNullOrEmpty(date) ? null : Text(date, "dt"), string.IsNullOrEmpty(title) ? null : Text(title, "tt")));
+            var desk = GameSession.Ministries.FirstOrDefault(m => size.Contains("dep-" + m)); // 부서의 창에는 그 부서의 아이콘을 단다
+            if (!string.IsNullOrEmpty(date) || !string.IsNullOrEmpty(title)) Box.Add(El("top" + (shut != null && string.IsNullOrEmpty(art) ? " room" : "") + (desk != null ? " desk" : ""), desk != null ? Image(GameAssets.Desk(desk), "ico") : null, El("", string.IsNullOrEmpty(date) ? null : Text(date, "dt"), string.IsNullOrEmpty(title) ? null : Text(title, "tt"))));
             var inner = Scroll("in"); foreach (var e in body) if (e != null) inner.Add(e);
             if (list.childCount > 0) inner.Add(list); if (inner.contentContainer.childCount > 0) Box.Add(inner); // 길면 본문과 고를 것이 함께 밀리고, 제목과 아래 막대는 제자리에 있다
             if (foot != null || side.childCount + main.childCount > 0) Box.Add(El("acts", foot ?? said, side, main)); else Box.Add(El("end-gap"));

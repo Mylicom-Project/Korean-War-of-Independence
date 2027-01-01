@@ -45,6 +45,13 @@ namespace IndependenceWar
             for (int n = 1; n <= Manual; n++) if (!Exists(n)) { Try("옛 기록을 옮기지 못했습니다", () => File.Move(old, PathOf(n))); return; }
         }
 
+        /// <summary>처음의 안내문을 확인했는가. 기록과 같은 폴더에 표시를 남긴다.</summary>
+        public static bool Noticed
+        {
+            get => File.Exists(Path.Combine(Folder, "notice_read"));
+            set { if (value) Try("안내 확인을 남기지 못했습니다", () => { Directory.CreateDirectory(Folder); File.WriteAllText(Path.Combine(Folder, "notice_read"), ""); }); }
+        }
+
         static bool Try(string failed, Action act)
         {
             try { act(); return true; }

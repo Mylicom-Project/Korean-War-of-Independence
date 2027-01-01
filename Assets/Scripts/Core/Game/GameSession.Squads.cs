@@ -9,7 +9,7 @@ namespace IndependenceWar.Core
 {
     /// <summary>
     /// 단체의 특수작전. 단원은 지도부의 허락을 받아 단체의 이름으로 직접 나서고(mandate),
-    /// 중대장부터와 단체의 대표는 동지를 뽑아 결사대로 보낸다(squad).
+    /// 중대장부터와 단체의 대표는 동지를 뽑아 특수임무를 맡긴다(squad).
     /// 절차와 결말은 개인의 의거(GameSession.Strikes.cs)와 같고, 돕는 손과 얻는 것이 다르다.
     /// </summary>
     public sealed partial class GameSession
@@ -56,21 +56,21 @@ namespace IndependenceWar.Core
             if (mate == "") return; var m = Man(mate); if (m.Task < 0) m.Task = 0; if (m.Status != Status.In) return;
             if (OurSeat != "") m.Location = OurSeat;
             Trust(mate, ok ? 8 : 4); if (ok) Merit(mate, 18);
-            if (caught) Note($"{Josa(Name(mate), "은", "는")} 먼저 빠져나가 본부로 돌아갔다.");
+            if (caught) Note($"{Josa(Name(mate), "은", "는")} 먼저 빠져나가 돌아왔다.");
             else if (!ok && R.Next() < .35) { m.Hurt = 2; Note($"{Josa(Name(mate), "이", "가")} 다쳐서 두 턴 쉰다.", "bad"); }
         }
 
-        // ── 결사대 파견 ──
-        /// <summary>결사대가 이미 노리고 있는 목표는 뺀다.</summary>
+        // ── 특수임무 명령 ──
+        /// <summary>이미 맡겨 보낸 목표는 뺀다.</summary>
         List<string> SquadTargets() => Where.SelectMany(TargetsAt).Where(i => G.Tasks.All(x => x.Kind != SquadTask || x.Arg != i)).OrderBy(i => Finale.Targets[i].Guard).ToList();
         int SquadCost(string id, int n) => FundNeed(Finale.Targets[id]) + SquadFare * n;
         int SquadDays(string id, IEnumerable<string> who) => 3 + who.Max(i => Hops(Man(i).Location, Finale.Targets[id].Location)) / 4;
 
-        public int SquadChance(string id, IList<string> who)
+        public int SquadChance(string id, IList<string> who, string from = "")
         {
             var t = Finale.Targets[id]; var v = who.Select(i => StrikeFit(i, t.Kind)).OrderByDescending(x => x).ToList();
             double score = v[0] + v.Skip(1).Sum() * .12;
-            return Round(Clamp(58 + (score - t.Guard) * 1.1 + Math.Min(6, G.Intel) * 2 - G.Heat * .15 + (who.Any(i => Has(i, "잠입") || Has(i, "변장")) ? 5 : 0), 5.0, 90.0));
+            return Round(Clamp(58 + (score - t.Guard) * 1.1 + Math.Min(6, IntelAt(from != "" ? from : G.Location)) * 2 - G.Heat * .15 + (who.Any(i => Has(i, "잠입") || Has(i, "변장")) ? 5 : 0), 5.0, 90.0));
         }
         public int SquadEscape(string id, IList<string> who)
         {
@@ -81,14 +81,14 @@ namespace IndependenceWar.Core
 
         async Task<bool> SendSquad()
         {
-            var ids = SquadTargets(); string id = await PickTarget("결사대를 어디로 보낼 것인가", "동지들이 정보와 무기를 갖추고 숨어들어 거사를 치른다. 결과는 몇 턴 뒤에 온다.", ids.Select(i => Finale.Targets[i].Location).Distinct().OrderBy(l => Hops(G.Location, l)).ToList(), ids.Contains,
+            var ids = SquadTargets(); string id = await PickTarget("특수임무를 어디에서 벌일 것인가", "동지들이 정보와 무기를 갖추고 숨어들어 거사를 치른다. 결과는 몇 턴 뒤에 온다.", ids.Select(i => Finale.Targets[i].Location).Distinct().OrderBy(l => Hops(G.Location, l)).ToList(), ids.Contains,
                 i => { var best = Crew().Where(Idle).OrderByDescending(x => StrikeFit(x, Finale.Targets[i].Kind)).Take(1).ToList(); return $"{Finale.Targets[i].Desc} 알맞은 사람을 보내면 성공 {SquadChance(i, best)}%. 해내면: {Up($"명성 +{SquadRep(StrikeRep(i))}")}{Up($"{Finale.Targets[i].Location} 동포 지지 +{StrikeFavor}")}{Dn($"{PurseName} -{SquadCost(i, 1)}")}"; }, i => G.Funds < SquadCost(i, 1));
             if (id == "") return false;
             var t = Finale.Targets[id]; var who = new List<string>();
             while (who.Count < SquadTop)
             {
                 var L = Crew().Where(i => Idle(i) && !who.Contains(i)).OrderByDescending(i => StrikeFit(i, t.Kind)).Take(6).ToList(); bool poor = G.Funds < SquadCost(id, who.Count + 1); if (who.Count > 0 && (L.Count == 0 || poor)) break;
-                var ask = new ModalRequest { Style = "picks", Title = who.Count == 0 ? "누구에게 맡길 것인가" : "더 보낼 것인가", Date = $"{t.Location}, {t.Name} {StrikeName(t.Kind)}", Text = who.Count == 0 ? "돌아오지 못할 수도 있는 길이다. 붙잡힌 동지는 다섯 턴 안에 구해야 한다." : $"가는 사람: {string.Join(", ", who.Select(Name))}. 셋까지 보낼 수 있다. 사람이 많으면 해내기는 쉽고 빠져나오기는 어렵다." };
+                var ask = new ModalRequest { Style = "picks", Title = who.Count == 0 ? "누구에게 맡길 것인가" : "더 보낼 것인가", Date = $"{t.Location}, {t.Name} {StrikeName(t.Kind)}", Text = who.Count == 0 ? "위험한 길이다. 붙잡힌 동지는 다섯 턴 안에 구해야 한다." : $"가는 사람: {string.Join(", ", who.Select(Name))}. 셋까지 보낼 수 있다. 사람이 많으면 해내기는 쉽고 빠져나오기는 어렵다." };
                 if (who.Count > 0) ask.Choices.Add(new Choice("이대로 보낸다", $"성공 {SquadChance(id, who)}%, 탈출 {SquadEscape(id, who)}%, {SquadDays(id, who)}턴 뒤 결과{Dn($"{PurseName} -{SquadCost(id, who.Count)}")}", style: Choice.Do));
                 foreach (var i in L) { var w = who.Append(i).ToList(); ask.Choices.Add(new Choice(Name(i), $"성공 {SquadChance(id, w)}%, 탈출 {SquadEscape(id, w)}%, {SquadDays(id, w)}턴{Dn($"{PurseName} -{SquadCost(id, w.Count)}")}", who: i)); }
                 ask.Choices.Add(Choice.Close("그만둔다")); int c = await View.Ask(ask);
@@ -97,15 +97,15 @@ namespace IndependenceWar.Core
                 who.Add(L[c]);
             }
             int cost = SquadCost(id, who.Count), no = G.NextId++; Apply(new Effects { ["funds"] = -cost });
-            G.Tasks.Add(new Assignment { Id = no, Kind = SquadTask, Who = who, Location = t.Location, Arg = id, Left = SquadDays(id, who), Cost = cost });
+            G.Tasks.Add(new Assignment { Id = no, Kind = SquadTask, From = G.Location, Who = who, Location = t.Location, Arg = id, Left = SquadDays(id, who), Cost = cost });
             foreach (var i in who) { Man(i).Task = no; Man(i).Idle = 0; }
-            Note($"{string.Join(", ", who.Select(Name))}, {Ro(t.Location)} 떠났다. 목표는 {t.Name}. {Dn($"군자금 -{cost}").TrimEnd()}", "event"); View.Toast("결사대가 떠났다"); Fx("stamp");
+            Note($"{string.Join(", ", who.Select(Name))}, {Ro(t.Location)} 떠났다. 목표는 {t.Name}. {Dn($"군자금 -{cost}").TrimEnd()}", "event"); View.Toast("특수임무를 맡은 동지들이 떠났다"); Fx("stamp");
             return true;
         }
 
         TaskReport SettleSquad(Assignment x)
         {
-            var t = Finale.Targets[x.Arg]; int chance = SquadChance(x.Arg, x.Who), run = SquadEscape(x.Arg, x.Who); var lead = x.Who.OrderByDescending(i => StrikeFit(i, t.Kind)).First();
+            var t = Finale.Targets[x.Arg]; int chance = SquadChance(x.Arg, x.Who, x.From), run = SquadEscape(x.Arg, x.Who); var lead = x.Who.OrderByDescending(i => StrikeFit(i, t.Kind)).First();
             foreach (var i in x.Who) Man(i).Task = 0;
             var r = new TaskReport { Who = new[] { lead }.Concat(x.Who.Where(i => i != lead)).ToList(), Title = $"{x.Location} · {t.Name} {StrikeName(t.Kind)}" };
             if (G.Strikes.Contains(x.Arg)) { r.Text = "이미 다른 동지가 해낸 뒤였다."; r.Voice = "가 보니 이미 끝난 일이었습니다."; return r; }
@@ -123,6 +123,6 @@ namespace IndependenceWar.Core
         }
 
         /// <summary>파견한 일의 이름</summary>
-        public string TaskName(string kind) => kind == "move" ? "이동" : kind == SquadTask ? "특수작전" : Data.Tasks[kind].Name;
+        public string TaskName(string kind) => kind == "move" ? "이동" : kind == SquadTask ? "특수임무" : Data.Tasks[kind].Name;
     }
 }

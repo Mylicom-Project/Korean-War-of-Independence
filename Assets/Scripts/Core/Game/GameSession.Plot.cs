@@ -84,7 +84,7 @@ namespace IndependenceWar.Core
                 new Choice("동포들에게 뜻을 전한다", "친화력이 높을수록 많이 모인다" + Up($"거사 자금 +{8 + Aid(G.Location) / 2}~{16 + Aid(G.Location) / 2}") + Dn($"경계도 +{(Risky(G.Location) ? 7 : 3)}")),
                 new Choice("부두와 장터에서 품을 판다", "눈에 띄지 않는다" + Up("거사 자금 +5~8")),
             } };
-            if (TeamOp) req.Choices.Add(new Choice("단체에 다시 청한다", !ours ? "우리 본부에서만 청할 수 있다" : p.Asked ? "이번 작전에서는 이미 받았다" : poor ? "단체의 군자금이 모자란다" : Up($"거사 자금 +{aid}") + Dn($"단체 군자금 -{aid}"), !ours || p.Asked || poor));
+            if (TeamOp) req.Choices.Add(new Choice("단체에 다시 청한다", !ours ? "단체 대표가 머무는 고을에서만 청할 수 있다" : p.Asked ? "이번 작전에서는 이미 받았다" : poor ? "단체의 군자금이 모자란다" : Up($"거사 자금 +{aid}") + Dn($"단체 군자금 -{aid}"), !ours || p.Asked || poor));
             req.Choices.Add(Choice.Close("그만둔다"));
             int c = await View.Ask(req), got; if (c == req.Choices.Count - 1) return false;
             var s = Take();

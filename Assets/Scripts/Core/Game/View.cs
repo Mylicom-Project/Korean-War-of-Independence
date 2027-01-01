@@ -39,6 +39,8 @@ namespace IndependenceWar.Core
         public const string Do = "go bar", Side = "bar", Prev = "bar prev";
         /// <summary>고를 수 없어도 자리를 보여야 하는 것. 저장의 빈자리에 쓴다.</summary>
         public const string Keep = "keep";
+        /// <summary>읽고 직접 눌러야 하는 확인. Esc로는 닫히지 않는다.</summary>
+        public const string Must = "must";
         public Choice(string text, string sub = "", bool off = false, string who = null, string style = "") { Text = text; Sub = sub; Off = off; Who = who; Style = style; }
     }
 
@@ -67,6 +69,8 @@ namespace IndependenceWar.Core
         bool Headless { get; }
         Task<int> Ask(ModalRequest request);
         Task<bool> Muster(MusterPlan plan);
+        /// <summary>수송할 것과 갈 곳을 정한다. 그만두면 false</summary>
+        Task<bool> Haul(HaulPlan plan);
         Task<string> AskFactionName(string suggested);
         /// <summary>새 단체에 함께할 사람을 고른다. 그만두면 null</summary>
         Task<List<string>> PickFounders(List<string> people, int min);
@@ -98,6 +102,8 @@ namespace IndependenceWar.Core
             return Task.FromResult(Decide(r) == 0);
         }
         public Task<string> AskFactionName(string s) => Task.FromResult(s);
+        public Func<HaulPlan, bool> Hauler = p => false;
+        public Task<bool> Haul(HaulPlan p) => Task.FromResult(Hauler(p));
         public Func<List<string>, List<string>> Founders = p => p;
         public Task<List<string>> PickFounders(List<string> people, int min) => Task.FromResult(Founders(people));
         public async Task<BattleResult> Fight(BattleDef def, List<BattleUnit> squad, BattleOptions o, Rng rng)

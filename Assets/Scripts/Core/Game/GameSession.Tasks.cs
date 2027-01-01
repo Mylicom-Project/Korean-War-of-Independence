@@ -43,7 +43,7 @@ namespace IndependenceWar.Core
         /// <summary>지금 이곳에서 할 수 없는 까닭. 할 수 있으면 빈 글자</summary>
         public string WhyNot(string k, string loc, bool ignoreCost = false)
         {
-            var t = Data.Tasks[k];
+            using var here = At(loc); var t = Data.Tasks[k];
             if (Bound != "") return Bound;
             if (!HasFaction && !Lonely.Contains(k)) return "단체에 들어가야 할 수 있다";
             if (t.Regions != null && !t.Regions.Contains(Region(loc))) return $"{string.Join("·", t.Regions)}에서만 가능";
@@ -70,7 +70,7 @@ namespace IndependenceWar.Core
 
         public TaskPlan Plan(string k, IList<string> who, string loc, string arg = "", int stake = 0)
         {
-            var t = Data.Tasks[k]; var pn = new TaskPlan(); if (t.Nation != 0 && arg == "") arg = NationsFor(k, loc).FirstOrDefault() ?? "";
+            using var here = At(loc); var t = Data.Tasks[k]; var pn = new TaskPlan(); if (t.Nation != 0 && arg == "") arg = NationsFor(k, loc).FirstOrDefault() ?? "";
             var v = who.Select(i => Fitness(i, k)).OrderByDescending(x => x).ToList();
             for (int x = 0; x < who.Count; x++) for (int y = x + 1; y < who.Count; y++)
             {
@@ -145,11 +145,11 @@ namespace IndependenceWar.Core
         };
         public static string DeskOf(string k) => Errands.First(e => e.keys.Contains(k)).spot;
 
-        /// <summary>우리 세력 범위: 본부와 그 이웃 고을(일본군 세력권은 뺀다), 세력권에 넣은 고을, 우리 사업이 있는 고을. 본부에서 가까운 차례다.</summary>
+        /// <summary>우리 세력 범위: 우리 고을과 그 이웃(일본군 세력권은 뺀다), 우리 사업이 있는 고을. 지금 있는 곳에서 가까운 차례다.</summary>
         public List<string> Reach()
         {
-            if (!HasFaction) return new List<string>(); var hq = OurSeat;
-            return Where.Where(l => l == hq || Freed(l) || G.Businesses.Any(b => b.Location == l) || (hq != "" && !Risky(l) && Pl(hq).Adjacent.Contains(l))).OrderBy(l => l == hq ? 0 : 1).ThenBy(l => Hops(hq != "" ? hq : G.Location, l)).ToList();
+            if (!HasFaction) return new List<string>(); var homes = Homes();
+            return Where.Where(l => homes.Contains(l) || G.Businesses.Any(b => b.Location == l) || (!Risky(l) && homes.Any(h => Pl(h).Adjacent.Contains(l)))).OrderBy(l => l == OurSeat ? 0 : 1).ThenBy(l => Hops(G.Location, l)).ToList();
         }
         /// <summary>동지를 보낼 수 있는 고을인가. 외무는 상대가 있는 곳이면 어디든 간다.</summary>
         public bool InReach(string k, string loc) => DeskOf(k) == "foreign" || Reach().Contains(loc);
@@ -163,12 +163,12 @@ namespace IndependenceWar.Core
             if (!Can(k) || Sent(k)) return new List<string>();
             if (k == "dip") return Envoys().Select(MeetAt).Distinct().ToList();
             int least = Data.Tasks[k].NeedsStake != 0 ? 30 : 0;
-            return (DeskOf(k) == "foreign" ? Where.OrderBy(l => Hops(G.Location, l)).ToList() : Reach()).Where(l => !Pointless(k, l) && WhyNot(k, l) == "" && G.Funds >= CostOf(k, l, least)).ToList();
+            return (DeskOf(k) == "foreign" ? Where.OrderBy(l => Hops(G.Location, l)).ToList() : Reach()).Where(l => !Pointless(k, l) && WhyNot(k, l) == "" && FundsAt(l) >= CostOf(k, l, least)).ToList();
         }
 
         public bool Order(string k, IList<string> who, string loc, string arg = "", int stake = 0)
         {
-            int c = CostOf(k, loc, stake);
+            using var here = At(loc); int c = CostOf(k, loc, stake);
             if (Busy || who.Count == 0 || who.Any(i => !Idle(i)) || Room() < 1 || !InReach(k, loc) || WhyNot(k, loc) != "" || G.Funds < c) return false;
             var pn = Plan(k, who, loc, arg, stake);
             int id = G.NextId++;

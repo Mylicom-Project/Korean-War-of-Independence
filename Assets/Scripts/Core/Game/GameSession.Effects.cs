@@ -77,9 +77,12 @@ namespace IndependenceWar.Core
                 else if (k == "tired") G.Tired = true;
                 else if (k == "funds" && !HasFaction) G.Purse = Math.Max(0, G.Purse + v);
                 else Add(k, v);
-                if (!quiet && !Quiet && plain && Value(key) != was) View.Pop(key, Value(key) - was);
+                if (!quiet && !Quiet && plain && InSight(key) && Value(key) != was) View.Pop(key, Value(key) - was);
             }
         }
+
+        /// <summary>위쪽 막대에 보이는 창고의 값인가. 주인공이 없는 고을의 변화는 막대에 띄우지 않는다.</summary>
+        bool InSight(string k) => k == "intel" || k == "pupil" ? Here_ == G.Location : !FactionOnly.Contains(k) && k != "funds" || StoreKey(Here_) == StoreKey(G.Location);
 
         void Add(string k, int v)
         {

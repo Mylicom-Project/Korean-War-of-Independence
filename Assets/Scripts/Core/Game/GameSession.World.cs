@@ -42,7 +42,7 @@ namespace IndependenceWar.Core
             bool lead = Lord || Me.Rank > 1, fight = Lord || (HasFaction && G.Members > 3 && (Me.Rank > 1 || MineAt(G.Location)));
             View.Music("battle");
             var req = new ModalRequest { Title = "토벌대가 들이닥쳤다", Date = G.Location, Art = Season == "winter" ? "march" : "forest", Text = "개 짖는 소리가 골짜기를 타고 올라온다. 발자국을 들켰다. 결정할 시간이 많지 않다." };
-            if (fight) req.Choices.Add(new Choice(lead ? "부대를 이끌고 맞선다" : "본부 사람들과 함께 막아선다", $"이기면: {Describe(new Effects { ["heat"] = -20, ["rep"] = 5, ["funds"] = 20 })}{Up("한동안 추격이 끊김")}", G.Members < 4));
+            if (fight) req.Choices.Add(new Choice(lead ? "부대를 이끌고 맞선다" : "동료들과 함께 막아선다", $"이기면: {Describe(new Effects { ["heat"] = -20, ["rep"] = 5, ["funds"] = 20 })}{Up("한동안 추격이 끊김")}", G.Members < 4));
             req.Choices.Add(new Choice($"어둠을 타고 빠져나간다 ({p}%)", $"실패하면: {Describe(cost)} 정보가 많을수록 유리하다"));
             if (!Lord) req.Choices.Add(new Choice("돈주머니를 던져 주의를 돌린다", G.Purse < 10 ? "소지금 10이 필요하다" : Describe(bribe), G.Purse < 10));
             int act = await View.Ask(req) + (fight ? 0 : 1);
@@ -68,8 +68,8 @@ namespace IndependenceWar.Core
             View.Music("camp");
         }
 
-        // ── 본부와 되찾은 고을을 지키는 일 ──
-        /// <param name="f">본부를 둔 단체. 본부가 아니라 되찾은 고을이면 빈 글자</param>
+        // ── 고을을 지키는 일 ──
+        /// <param name="f">그곳에 머무는 단체. 우리 세력권의 고을이면 빈 글자</param>
         double Guard(string l, string f)
         {
             var who = f != "" ? f : G.FactionId;
@@ -77,15 +77,16 @@ namespace IndependenceWar.Core
             return (f != "" ? GuardsOf(f) : GuardAt(l)) + G.Base[l] / 9.0 + heads + (who == G.FactionId ? G.Drill : 1);
         }
 
-        /// <summary>일본군 한 부대가 단체의 본부나 되찾은 고을을 친다. 보고할 한 줄을 돌려준다.</summary>
+        /// <summary>일본군 한 부대가 단체가 머무는 곳이나 우리 세력권의 고을을 친다. 보고할 한 줄을 돌려준다.</summary>
         async Task<string> Assault(string l, string f)
         {
+            using var here = At(f == "" || f == G.FactionId ? l : "");
             double pw = (G.Turn < 7 ? 9 : 12) + Pace * .55 + (Punitive ? 5 : 0) + (G.Difficulty == "hard" ? 5 : G.Difficulty == "easy" ? -5 : 0);
             bool ours = f == "" || f == G.FactionId, at = G.Location == l && ours, boss = May("gov"); bool? win = null;
             if (at && G.Members >= 4)
             {
                 View.Music("battle"); var gain = new Effects { ["rep"] = 9, ["morale"] = 7, ["funds"] = 20 };
-                var req = new ModalRequest { Title = $"{l}에 적이 온다", Date = Today, Art = "march", Text = $"일본군이 {l}의 {(f != "" ? "우리 본부를" : "태극기를")} 노리고 들어온다. 대원들이 참호에 들어갔다." };
+                var req = new ModalRequest { Title = $"{l}에 적이 온다", Date = Today, Art = "march", Text = $"일본군이 {l}의 우리 단체를 노리고 들어온다. 대원들이 참호에 들어갔다." };
                 if (!boss) req.Blocks.Add(Ord($"{Name(Leader)} {Fac(G.FactionId).Title}의 명이다. 모두 제자리를 지킨다."));
                 req.Choices.Add(new Choice(boss ? "앞에서 막는다" : "명을 따라 참호에 들어간다", Describe(gain), style: "go"));
                 req.Choices.Add(new Choice(boss ? "부하들에게 맡긴다" : "탄약과 부상자를 나른다", $"막아 낼 가망 {Round(Guard(l, f) / (Guard(l, f) + pw) * 100)}%"));
@@ -109,13 +110,13 @@ namespace IndependenceWar.Core
                 var held = $"<b>{l}</b>에 들어온 일본군을 물리쳤다."; Done(s, held, "good"); return $"{held} {Sum(s)}";
             }
             var name = f != "" ? Fac(f).Short : "";
-            if (!ours) // 다른 독립군 단체는 피해를 입어도 본부를 잃지 않는다. 유저가 끝까지 만날 수 있어야 한다
+            if (!ours) // 다른 독립군 단체는 피해를 입어도 자리를 잃지 않는다. 유저가 끝까지 만날 수 있어야 한다
             {
-                G.Guards[f] = Math.Max(3, GuardsOf(f) - 3); AddBase(l, -6); var hurt = $"일본군이 {l}의 {name} 본부를 습격했다. {Josa(name, "은", "는")} 피해를 입고도 자리를 지켰다."; Note(hurt, "bad"); return hurt;
+                G.Guards[f] = Math.Max(3, GuardsOf(f) - 3); AddBase(l, -6); var hurt = $"일본군이 {l}에 머무는 {Josa(name, "을", "를")} 습격했다. {Josa(name, "은", "는")} 피해를 입고도 자리를 지켰다."; Note(hurt, "bad"); return hurt;
             }
             bool land = SideOf(l) != "C" && OrgsAt(l).Count == 0; // 군벌이 다스리거나 다른 단체가 머무는 고을은 넘어가지 않고 우리만 쫓겨난다
-            if (land) Overrun(l, "joseon", 12); else { G.Taken.Remove(l); if (f != "") Evict(f); }
-            var t = (land ? $"<b>{Josa(l, "이", "가")} 일본군에게 넘어갔다.</b>" : f == "" ? $"<b>일본군이 {l}에서 우리를 몰아냈다.</b>" : $"<b>일본군이 {l}의 {name} 본부를 불태웠다.</b>") + (f != "" ? $" {Josa(name, "은", "는")} {Ro(SeatOf(f))} 본부를 옮겼다." : "");
+            if (land) Overrun(l, "joseon", 12); else { Lose(l); if (f != "") Evict(f); else G.Base[l] = Round(G.Base[l] * .55); }
+            var t = (land ? $"<b>{Josa(l, "이", "가")} 일본군에게 넘어갔다.</b>" : f == "" ? $"<b>일본군이 {l}에서 우리를 몰아냈다.</b>" : $"<b>일본군이 {l}에서 {Josa(name, "을", "를")} 몰아냈다.</b>") + (f != "" ? $" {Josa(name, "은", "는")} {Ro(SeatOf(f))} 물러났다." : "");
             Apply(new Effects { ["morale"] = -9, ["rep"] = -3 }, true); Done(s, t, "bad"); return $"{t} {Sum(s)}";
         }
 
@@ -133,15 +134,15 @@ namespace IndependenceWar.Core
                 if (f == G.FactionId) r.Morale = Clamp(r.Morale + (r.Morale < 60 ? 2 : r.Morale > 70 ? -4 : -1), 5, 100);
                 if (f != G.FactionId && GuardsOf(f) < Pl(HomeOf(f)).Garrison + 12 && R.Int(3) == 0) G.Guards[f] = GuardsOf(f) + 1; if (SeatOf(f) != "") AddBase(SeatOf(f), R.Int(2));
             }
-            foreach (var l in G.Taken.Keys.Where(Risky).ToList()) G.Taken.Remove(l);
+            foreach (var l in G.Taken.Keys.Where(Risky).ToList()) Lose(l);
 
             bool Exposed(string l) => l != "" && !Safe(l) && Pl(l).Adjacent.Any(Risky);
-            var front = Data.KoreanFactions.Append("me").Where(f => (f == G.FactionId || Alive(f)) && Exposed(SeatOf(f))).Select(f => (l: SeatOf(f), f)).ToList();
+            var front = Data.KoreanFactions.Append("me").Where(f => !(Lord && f == G.FactionId) && (f == G.FactionId || Alive(f)) && Exposed(SeatOf(f))).Select(f => (l: SeatOf(f), f)).ToList();
             front.AddRange(G.Taken.Keys.Where(l => Exposed(l) && front.All(z => z.l != l)).Select(l => (l, ""))); var hit = new HashSet<string>();
             int n = G.Turn < 4 ? 0 : Punitive && G.Turn < 19 ? 1 + R.Int(3) / 2 : R.Next() < (G.Turn <= FirstYearEnd ? .14 + G.Turn * .009 : G.Turn < TurnOf(1931, 9, true) ? .05 : .09) ? 1 : 0;
             while (n-- > 0 && front.Count > 0)
             {
-                var w = front.Select(z => z.l).Select(l => hit.Contains(l) ? 0 : (1 + (MineAt(l) && Lord ? G.Heat / 60.0 : 0) + (G.Taken.ContainsKey(l) ? 1.6 : 0) + (Punitive && Region(l) == "간도" ? 1.2 : 0)) * (Allied("gil") && Region(l) == "간도" ? .5 : 1) * (Allied("bong") && l == "관전" ? .5 : 1) * (SideOf(l) == "C" ? .5 : 1)).ToList();
+                var w = front.Select(z => z.l).Select(l => hit.Contains(l) ? 0 : (1 + (Lord && l == OurSeat ? G.Heat / 60.0 : 0) + (G.Taken.ContainsKey(l) && Pl(l).Owner != "" && Data.Factions[Pl(l).Owner].Side == "J" ? 1.6 : 0) + (Punitive && Region(l) == "간도" ? 1.2 : 0)) * (Allied("gil") && Region(l) == "간도" ? .5 : 1) * (Allied("bong") && l == "관전" ? .5 : 1) * (SideOf(l) == "C" ? .5 : 1)).ToList();
                 double r = R.Next() * w.Aggregate(0.0, (a, b) => a + b); int k = w.FindIndex(v => (r -= v) < 0); if (k < 0) break;
                 var (t, whose) = front[k]; hit.Add(t); if (Risky(t) || (whose != "" && SeatOf(whose) != t)) continue;
                 int safeUntil = MineAt(t) && Lord ? (t == "밀산" ? 14 : 0) : Data.Groups.HoldTo.TryGetValue(t, out var h) ? h : 0; // 역사에서 버틴 때까지는 지지 않는다
@@ -155,7 +156,7 @@ namespace IndependenceWar.Core
                 foreach (var f in Data.KoreanFactions) // 쫓겨났던 단체가 처음의 고을로 돌아간다
                 {
                     if ((f == G.FactionId && Lord) || f == "imsi" || !Alive(f) || SeatOf(f) == HomeOf(f) || Risky(HomeOf(f)) || R.Int(6) != 0) continue;
-                    GoHome(f); var t = $"{Josa(Fac(f).Short, "이", "가")} 본부를 {Ro(HomeOf(f))} 옮겼다."; Note(t, "event"); lines.Add(t);
+                    GoHome(f); var t = $"{Josa(Fac(f).Short, "이", "가")} {Ro(HomeOf(f))} 자리를 옮겼다."; Note(t, "event"); lines.Add(t);
                 }
             }
             CoolDown();

@@ -51,7 +51,7 @@ namespace IndependenceWar.Core
         /// <summary>모든 독립군 단체와 함께할 중국 세력이 우리와 손을 잡았는가</summary>
         public bool United => HasFaction && Others.All(Allied) && Warlords.All(Allied);
 
-        /// <summary>이곳에서 교섭할 세력. 본부를 둔 단체와 고을을 다스리는 군벌 가운데 우리와 사이가 가장 먼 쪽이다.</summary>
+        /// <summary>이곳에서 교섭할 세력. 머무는 단체와 고을을 다스리는 군벌 가운데 우리와 사이가 가장 먼 쪽이다.</summary>
         public string TalkTo(string loc) => OrgsAt(loc).Concat(SideOf(loc) == "C" ? new[] { Own(loc) } : new string[0]).OrderBy(f => Rel(f) ?? 100).FirstOrDefault() ?? "";
         /// <summary>이곳에서 더 가까워질 수 있는 모든 상대</summary>
         public List<string> TalksAt(string loc) => OrgsAt(loc).Concat(SideOf(loc) == "C" ? new[] { Own(loc) } : new string[0]).Where(f => Rel(f) < 100 && !SentTo("dip", f)).OrderBy(f => Rel(f)).ToList();
@@ -65,7 +65,7 @@ namespace IndependenceWar.Core
             var b = new EndingPath { Key = "seoul", Who = "단체 소속", Name = $"{Finale.City} 탈환", Hint = $"{Finale.City}에서 일본군을 몰아낸다. 독립군 단체와 {Josa(WarlordNames, "이", "가")} 관계 50 이상으로 손잡을수록 함께 싸우는 부대가 늘고 일본군의 증원이 준다. 홀로 치면 이기기 어렵다.", Closed = HasFaction ? "" : "단체에 들어가거나 새로 세워야 한다" };
             int city = Freed(Finale.City) ? 1 : 0;
             b.Steps.Add(("손잡은 세력", Joined, JoinedTop, $"{Joined}/{JoinedTop}")); b.Steps.Add(($"{Finale.City} 탈환", city, 1, city > 0 ? "탈환" : "아직"));
-            var p = new EndingPath { Key = "prison", Who = "개인 활동, 단체 소속", Name = "의거", Hint = "요인 암살이나 기관 폭파에 직접 나선다. 홀로 의거에 나서거나, 단체의 본부에서 허락을 받아 단체 특수작전에 착수한다. 정보, 자금, 무기를 갖추고 목표가 있는 고을에 숨어든다." + (G.Strikes.Count > 0 ? $" 지금까지 {G.Strikes.Count}번 성공하고 빠져나왔다." : ""), Closed = Lord ? "단체를 이끄는 동안에는 직접 나서지 않고, 군무에서 결사대를 보낸다" : "" };
+            var p = new EndingPath { Key = "prison", Who = "개인 활동, 단체 소속", Name = "의거", Hint = "요인 암살이나 기관 폭파에 직접 나선다. 홀로 의거에 나서거나, 단체 대표의 허락을 받아 단체 특수작전에 착수한다. 정보, 자금, 무기를 갖추고 목표가 있는 고을에 숨어든다." + (G.Strikes.Count > 0 ? $" 지금까지 {G.Strikes.Count}번 성공하고 빠져나왔다." : ""), Closed = Lord ? "단체를 이끄는 동안에는 직접 나서지 않고, 내무에서 특수임무 명령을 내린다" : "" };
             p.Steps.Add(("거사 성공", Math.Min(1, G.Strikes.Count), 1, G.Captive ? "옥중" : InJail ? "실패해 갇힘" : InOp ? "작전 중" : G.Strikes.Count > 0 ? $"{G.Strikes.Count}번" : "아직"));
             return new List<EndingPath> { a, b, p };
         }

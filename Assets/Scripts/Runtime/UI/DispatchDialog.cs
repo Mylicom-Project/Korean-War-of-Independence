@@ -17,7 +17,7 @@ namespace IndependenceWar
             var tasks = app.Data.Tasks; var box = El(""); var foot = El("grow row");
             var who = new List<string>();
             bool byHand = false, more = false, wide = false; string arg = "", k = ""; int stake = 60;
-            bool Pay(string z, int v) => s.G.Funds >= s.CostOf(z, loc, v);
+            bool Pay(string z, int v) => s.FundsAt(loc) >= s.CostOf(z, loc, v);
             Dictionary<string, List<string>> posts = null; // 지금 보낼 수 있는 임무와 그 고을
 
             List<string> Best(int n)
@@ -53,7 +53,7 @@ namespace IndependenceWar
                 // 부서
                 var desks = El("chips deps");
                 foreach (var m in GameSession.Ministries) if (GameSession.Errands.Where(e => e.spot == m).SelectMany(e => e.keys).FirstOrDefault(Shown) is string first)
-                    desks.Add(Btn(GameSession.Spots[m].name, () => Pick(first), "btn dep-" + m + (m == desk ? " on" : ""), true, "select"));
+                    desks.Add(Tile("btn dep-" + m + (m == desk ? " on" : ""), () => Pick(first), "select", Image(GameAssets.Desk(m), "ico"), Text(GameSession.Spots[m].name, "t")));
                 box.Add(desks); Out();
 
                 // 갈래와 임무
@@ -74,14 +74,15 @@ namespace IndependenceWar
                 if (!envoy)
                 {
                     var row = El("chips"); var P = wide ? posts[k] : posts[k].Take(8).ToList(); if (!P.Contains(loc)) P = P.Append(loc).ToList();
-                    foreach (var l in P) row.Add(Btn(l + (s.MineAt(l) ? " 본부" : ""), () => { loc = l; Draw(); }, "btn sm" + (l == loc ? " on" : ""), true, "select"));
+                    foreach (var l in P) row.Add(Btn(l, () => { loc = l; Draw(); }, "btn sm" + (l == loc ? " on" : ""), true, "select"));
                     if (posts[k].Count > P.Count) row.Add(Btn($"나머지 {posts[k].Count - P.Count}곳", () => { wide = true; Draw(); }, "link"));
                     Line("고을", row);
                 }
                 if (A.Count > 0) { var row = El("chips"); foreach (var (key, name) in A) row.Add(Btn(name, () => { arg = key; Draw(); }, "btn sm" + (arg == key ? " on" : ""), true, "select")); Line(envoy ? "상대" : "대상", row); }
                 if (envoy) Line("만날 곳", Text(loc, "tip"));
                 if (t.NeedsStake != 0) { var row = El("chips"); foreach (var v in new[] { 30, 60, 100 }.Where(v => Pay(k, v))) row.Add(Btn($"투자 {v}", () => { stake = v; Draw(); }, "btn sm" + (stake == v ? " on" : ""), true, "select")); Line("밑천", row); }
-                if (desk != "foreign") want.Add(Text("본부와 그 이웃, 우리 세력권, 우리 사업이 있는 고을에만 보낼 수 있다.", "tip"));
+                if (desk != "foreign") want.Add(Text("우리 고을과 그 이웃, 우리 사업이 있는 고을에만 보낼 수 있다.", "tip"));
+                if (s.StoreKeys().Count > 1) want.Add(Text($"비용은 {s.StoreKey(loc)} 창고에서 나가고, 얻는 것도 그곳에 쌓인다. 지금 군자금 {s.FundsAt(loc)}.", "tip"));
                 box.Add(want);
                 who = who.Where(s.Idle).ToList(); if (!byHand) who = Best(1);
 

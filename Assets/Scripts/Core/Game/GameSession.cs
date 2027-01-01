@@ -56,8 +56,8 @@ namespace IndependenceWar.Core
         public bool Russian(string f) => f == "rus";
         public string Own(string l) => G.Owner[l];
         public string SideOf(string l) => Own(l) != "" ? Fac(Own(l)).Side : "";
-        /// <summary>군벌과 일본군은 다스리는 고을, 독립군 단체는 본부가 있는 고을 하나</summary>
-        public List<string> Cities(string f) => Fac(f).Side == "K" ? SeatOf(f) != "" ? new List<string> { SeatOf(f) } : new List<string>() : Where.Where(l => Own(l) == f).ToList();
+        /// <summary>군벌과 일본군은 다스리는 고을, 우리가 이끄는 단체는 세력권, 다른 독립군 단체는 대표가 머무는 고을 하나</summary>
+        public List<string> Cities(string f) => Lord && HasFaction && f == G.FactionId ? Lands() : Fac(f).Side == "K" ? SeatOf(f) != "" ? new List<string> { SeatOf(f) } : new List<string>() : Where.Where(l => Own(l) == f).ToList();
         string Region(string l) => Pl(l).Region;
         public bool Risky(string l) => SideOf(l) == "J";
         public bool Alive(string f) => f == G.FactionId || (G.Factions.TryGetValue(f, out var s) && !s.Merged && s.Into == "");
@@ -71,11 +71,11 @@ namespace IndependenceWar.Core
         public IEnumerable<string> Chinese => Data.FactionIds.Where(f => Data.Factions[f].Side == "C" && Cities(f).Count > 0);
         public int MergedCount => Data.KoreanFactions.Count(Merged);
         public int AlliedCount => Data.KoreanFactions.Count(f => f != G.FactionId && Allied(f));
-        /// <summary>그 고을에서 만날 수 있는 다른 세력. 본부를 둔 단체가 먼저고, 없으면 고을을 다스리는 군벌이다.</summary>
+        /// <summary>그 고을에서 만날 수 있는 다른 세력. 머무는 단체가 먼저고, 없으면 고을을 다스리는 군벌이다.</summary>
         public string FacOf(string l) => OrgsAt(l).FirstOrDefault() ?? (SideOf(l) == "C" ? Own(l) : "");
-        IResources Res(string f) => f == G.FactionId ? (IResources)G : G.Factions.TryGetValue(f, out var s) ? s : null;
-        public int TroopsOf(string f) => (Fac(f).Side == "K" ? 0 : Cities(f).Sum(l => G.Garrison[l])) + (Res(f)?.Members ?? 0);
-        public string SideName(string l) { var who = (MineAt(l) ? new[] { "우리 본부" } : new string[0]).Concat(OrgsAt(l).Select(f => Fac(f).Short + " 본부")).Append(LandName(l)); return string.Join(", ", who); }
+        IResources Res(string f) => f == G.FactionId ? (IResources)StoreOf(OurSeat) : G.Factions.TryGetValue(f, out var s) ? s : null;
+        public int TroopsOf(string f) => (Fac(f).Side == "K" ? 0 : Cities(f).Sum(l => G.Garrison[l])) + (f != "" && f == G.FactionId ? Troops : Res(f)?.Members ?? 0);
+        public string SideName(string l) { var who = (!Lord && MineAt(l) ? new[] { "우리 대표가 있는 곳" } : new string[0]).Concat(OrgsAt(l).Select(f => Fac(f).Short + " 대표가 있는 곳")).Append(LandName(l)); return string.Join(", ", who); }
         void AddBase(string l, int n) => G.Base[l] = Clamp(G.Base[l] + n, 0, Top("base"));
 
         /// <summary>이웃한 고을로 가는 데 드는 행동력. 태평양을 건너는 길은 멀다.</summary>
@@ -169,7 +169,7 @@ namespace IndependenceWar.Core
                 var g = JsonConvert.DeserializeObject<GameState>(json);
                 if (g != null) Upgrade(g);
                 if (!Readable(Data, g)) return false;
-                SetHero(g.Custom); G = g; if (g.Version < GameState.CurrentVersion) Fill(); Selected = g.Location; Busy = false;
+                SetHero(g.Custom); G = g; Link(); if (g.Version < GameState.CurrentVersion) Fill(); Selected = g.Location; Busy = false;
                 return true;
             }
             catch (JsonException) { return false; }

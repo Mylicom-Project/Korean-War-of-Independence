@@ -534,7 +534,7 @@ namespace IndependenceWar.Tests
             }
         }
 
-        // ── 본부와 고을, 교육, 사업, 여론 ──
+        // ── 세력권과 고을, 교육, 사업, 여론 ──
         static GameSession Chief(int seed) { var s = Start(Options("lord", "", "안도", "normal"), seed); ((HeadlessView)s.View).Decide = r => Math.Max(0, r.Choices.FindIndex(c => !c.Off)); s.G.Funds = 900; s.G.Members = 40; s.G.Ap = 3; s.G.Heat = 0; return s; }
         static void Put(GameSession s, string l) { s.G.Location = s.Me.Location = s.Selected = l; s.G.Ap = 3; }
 
@@ -558,14 +558,71 @@ namespace IndependenceWar.Tests
         }
 
         [Test]
-        public void 본부는_땅을_차지하지_않고_옮겨_다닌다()
+        public void 본부_없이_세력권의_고을이_모두_같은_자격을_가진다()
         {
-            var s = Chief(4); string from = s.OurSeat; Assert.AreEqual("안도", from); Assert.IsFalse(s.Data.PlaceNames.Any(l => s.Own(l) != "" && s.Fac(s.Own(l)).Side == "K"), "단체는 땅의 주인이 아니다");
-            var owner = new Dictionary<string, string>(s.G.Owner); int home = s.G.Base[from], funds = s.G.Funds; Assert.IsTrue(s.OpenBusiness(from)); funds = s.G.Funds;
-            Put(s, "용정"); Assert.IsFalse(s.CanAct("claim"), "일본군 세력권");
-            Put(s, "명월구"); Assert.IsTrue(s.CanAct("claim"), s.Why("claim")); s.Act("claim").GetAwaiter().GetResult();
-            Assert.AreEqual("명월구", s.OurSeat); Assert.IsFalse(s.MineAt(from)); Assert.AreEqual(funds - GameSession.MoveCost, s.G.Funds); Assert.IsNotNull(s.BusinessAt(from), "사업은 그 고을에 남는다"); CollectionAssert.AreEquivalent(owner, s.G.Owner);
-            Assert.GreaterOrEqual(s.G.Base["명월구"], (int)(home * .75)); Put(s, "하마탕"); Assert.IsFalse(s.CanAct("claim"), "막 옮긴 뒤에는 쉰다"); s.G.Turn += GameSession.MoveRest; Assert.IsTrue(s.CanAct("claim"), s.Why("claim"));
+            var s = TwoTowns(4); Assert.IsFalse(s.IsAction("claim")); Assert.IsFalse(s.G.Hq.ContainsKey("me")); Assert.IsFalse(s.Data.PlaceNames.Any(l => s.Own(l) != "" && s.Fac(s.Own(l)).Side == "K"), "단체는 땅의 주인이 아니다");
+            foreach (var l in new[] { "안도", "훈춘" })
+            {
+                Put(s, l); s.G.Ap = 3; Assert.AreEqual(l, s.OurSeat); Assert.IsTrue(s.MineAt(l)); int was = s.G.Base[l]; Do(s, "patrol"); Assert.Greater(s.G.Base[l], was); var c = s.Heads()[0]; s.AssignChief(c, l); Assert.AreEqual(c, s.G.Chiefs[l]);
+            }
+            Assert.AreEqual(2, s.G.Chiefs.Count); CollectionAssert.AreEquivalent(new[] { "안도", "훈춘" }, s.Cities("me"));
+            Put(s, "상하이"); Assert.IsFalse(s.MineAt("상하이")); CollectionAssert.Contains(s.Lands(), s.OurSeat);
+        }
+
+        [Test]
+        public void 첫_고을을_얻기_전에는_대표가_지니고_다닌다()
+        {
+            var s = Chief(3); s.G.Taken.Clear(); s.G.Stores.Clear(); s.G.Funds = 120; s.G.Members = 30; s.G.Turn = 5; CollectionAssert.AreEqual(new[] { "" }, s.StoreKeys()); Assert.AreEqual("", s.OurSeat); StringAssert.Contains("세력권 편입", s.Advice().text);
+            string l = s.Data.PlaceNames.First(z => s.Vacant(z) && !s.Safe(z)); Put(s, l); Assert.AreEqual(120, s.G.Funds); s.G.Ap = 3; Do(s, "annex"); Assert.AreEqual(l, s.OurSeat); Assert.AreEqual(120, s.FundsAt(l)); Assert.AreEqual(30, s.G.Members); Assert.AreEqual(120, s.AllFunds);
+            s.EndTurn().GetAwaiter().GetResult(); Assert.IsTrue(s.Lord);
+        }
+
+        [Test]
+        public void 책임자가_없는_고을에서_임명_임무가_생긴다()
+        {
+            GameSession Called(int pick, out int b, out int f)
+            {
+                var g = Chief(3); var v = (HeadlessView)g.View; g.G.Turn = 4; int was = g.G.Base["안도"], fav = g.FavorOf("안도"); v.Decide = r => pick < 0 ? r.Choices.Count - 1 : pick;
+                ((System.Threading.Tasks.Task)typeof(GameSession).GetMethod("ErrandEvent", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(g, new object[] { "안도" })).GetAwaiter().GetResult(); b = was; f = fav; return g;
+            }
+            var s = Called(0, out int home, out int favor); Assert.IsTrue(s.G.Chiefs.ContainsKey("안도")); Assert.AreEqual("", s.Wanting); Assert.AreEqual(home + 10, s.G.Base["안도"]); Assert.AreEqual(favor + 4, s.FavorOf("안도"));
+            s = Called(-1, out home, out favor); Assert.AreEqual("안도", s.Wanting); Assert.AreEqual(4, s.ErrandLeft); Assert.IsFalse(s.G.Chiefs.ContainsKey("안도")); Assert.AreEqual(home, s.G.Base["안도"]); var u = s.Serialize(); Assert.IsTrue(s.Restore(u)); Assert.AreEqual("안도", s.Wanting);
+            s.AssignChief(s.Heads()[0], "안도"); Assert.AreEqual("", s.Wanting); Assert.AreEqual(home + 10, s.G.Base["안도"]); Assert.AreEqual(favor + 4, s.FavorOf("안도")); s.Dismiss(s.G.Chiefs["안도"]); home = s.G.Base["안도"]; s.AssignChief(s.Heads()[0], "안도"); Assert.AreEqual(home, s.G.Base["안도"], "임무가 아니면 보상이 없다");
+            s = Called(-1, out home, out favor); s.G.Turn += 4; typeof(GameSession).GetMethod("CloseErrand", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(s, null); Assert.IsNull(s.G.Errand); Assert.AreEqual(favor, s.FavorOf("안도"));
+        }
+
+        [Test]
+        public void 임명_임무는_빈_자리와_앉힐_사람이_있을_때만_온다()
+        {
+            int Calls(Action<GameSession> set)
+            {
+                int n = 0; var m = typeof(GameSession).GetMethod("Calling", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance); var s = Chief(3); s.G.Turn = 8; set(s);
+                for (int i = 0; i < 60; i++) if ((string)m.Invoke(s, null) != "") n++; return n;
+            }
+            Assert.That(Calls(s => { }), Is.InRange(8, 36)); Assert.AreEqual(0, Calls(s => s.AssignChief(s.Heads()[0], "안도")), "모두 책임자가 있다"); Assert.AreEqual(0, Calls(s => { foreach (var i in s.Mine()) s.Man(i).Hurt = 3; }), "앉힐 사람이 없다"); Assert.AreEqual(0, Calls(s => s.G.ErrandRest = 20)); Assert.AreEqual(0, Calls(s => s.G.Taken.Clear()));
+        }
+
+        [Test]
+        public void 고을을_잃으면_대표가_있는_곳만_창고를_챙긴다()
+        {
+            void Fall(GameSession g, string l) => typeof(GameSession).GetMethod("Overrun", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(g, new object[] { l, "joseon", 12 });
+            var s = TwoTowns(3); var x = s.StoreOf("훈춘"); x.Members = 40; x.Funds = 500; x.Horses = 5; Fall(s, "훈춘");
+            Assert.IsFalse(s.Freed("훈춘")); Assert.AreEqual("안도", s.OurSeat); Assert.AreEqual(900, s.AllFunds); Assert.AreEqual(64, s.Troops); Assert.AreEqual(0, s.StoreOf("안도").Horses);
+            var t = Chief(3); t.G.Horses = 5; Fall(t, "안도"); Assert.IsTrue(t.Lord); Assert.AreEqual("", t.OurSeat); Assert.AreNotEqual("안도", t.G.Location); Assert.IsFalse(t.Risky(t.G.Location)); Assert.AreEqual(40, t.Troops); Assert.AreEqual(900, t.G.Funds); Assert.AreEqual(5, t.G.Horses); t.EndTurn().GetAwaiter().GetResult(); Assert.IsTrue(t.Lord);
+        }
+
+        [Test]
+        public void 본부가_있던_옛_저장은_세력권으로_바뀐다()
+        {
+            var s = Chief(3); var g = Newtonsoft.Json.Linq.JObject.Parse(s.Serialize()); g["v"] = 16; var hq = (Newtonsoft.Json.Linq.JObject)g["hq"]; hq["me"] = "안도"; g["taken"] = new Newtonsoft.Json.Linq.JObject();
+            Assert.IsTrue(s.Restore(g.ToString())); Assert.IsTrue(s.Freed("안도")); Assert.IsFalse(s.G.Hq.ContainsKey("me")); Assert.AreEqual(900, s.FundsAt("안도")); Assert.AreEqual(40, s.Troops); var again = s.Serialize(); Assert.IsTrue(s.Restore(again)); Assert.AreEqual(again, s.Serialize());
+        }
+
+        [Test]
+        public void 화면의_글에_본부라는_말을_쓰지_않는다()
+        {
+            foreach (var f in System.IO.Directory.GetFiles("Assets/Scripts", "*.cs", System.IO.SearchOption.AllDirectories).Concat(System.IO.Directory.GetFiles("Assets/Resources/Data", "*.json")))
+                foreach (var line in System.IO.File.ReadAllLines(f)) if (!line.TrimStart().StartsWith("//")) Assert.IsFalse(line.Replace("대대 본부", "").Contains("본부"), $"{f}: {line.Trim()}");
         }
 
         [Test]
@@ -574,6 +631,68 @@ namespace IndependenceWar.Tests
             var s = Chief(4); var kinds = s.Data.Economy.Business; CollectionAssert.AreEquivalent(new[] { "farm", "clinic", "mill", "trade" }, kinds.Keys);
             foreach (var p in s.Data.Places) Assert.IsTrue(kinds.ContainsKey(p.Value.Trade), p.Key); foreach (var k in kinds.Keys) Assert.GreaterOrEqual(s.Data.Places.Values.Count(p => p.Trade == k), 5, k);
             Assert.IsTrue(s.OpenBusiness("안도")); Assert.AreEqual(s.Pl("안도").Trade, s.BusinessAt("안도").Kind); Assert.IsFalse(s.OpenBusiness("안도"));
+        }
+
+        static GameSession TwoTowns(int seed)
+        {
+            var s = Chief(seed); s.G.Taken["훈춘"] = s.G.Turn; Assert.IsTrue(s.Held("훈춘")); CollectionAssert.AreEqual(new[] { s.G.Location, "훈춘" }, s.StoreKeys()); return s;
+        }
+
+        [Test]
+        public void 자원은_고을마다_따로_쌓이고_명성과_경계도만_따라다닌다()
+        {
+            var s = TwoTowns(3); string home = s.OurSeat; int rep = s.G.Rep; s.G.Heat = 7; s.G.Intel = 4;
+            Put(s, "훈춘"); Assert.AreEqual(0, s.G.Funds); Assert.AreEqual(0, s.G.Members); Assert.AreEqual(0, s.G.Intel); Assert.AreEqual(rep, s.G.Rep); Assert.AreEqual(7, s.G.Heat);
+            Assert.AreNotEqual("", s.WhyNot("rifle", "훈춘")); Assert.AreEqual("", s.WhyNot("rifle", home)); Assert.AreEqual(900, s.FundsAt(home)); Assert.AreEqual(900, s.AllFunds); Assert.AreEqual(40, s.Troops);
+            s.G.Funds = 200; s.DoSelf("enlist").GetAwaiter().GetResult(); Assert.Greater(s.G.Members, 0); Assert.Less(s.G.Funds, 200); Assert.AreEqual(900, s.FundsAt(home)); Assert.AreEqual(40, s.StoreOf(home).Members);
+            Put(s, "상하이"); Assert.AreEqual(900, s.G.Funds, "세력권 밖에서는 가장 가까운 세력권 고을의 창고를 쓴다"); Put(s, home); Assert.AreEqual(4, s.G.Intel);
+        }
+
+        [Test]
+        public void 수송하면_짐이_길을_거쳐_옮겨진다()
+        {
+            var s = TwoTowns(3); string home = s.OurSeat; s.G.Arms = 3; s.G.Morale = 80; s.G.Horses = 2; Assert.IsTrue(s.CommandsAt("admin", home).Contains("haul"));
+            ((HeadlessView)s.View).Hauler = p => { Assert.AreEqual(home, p.From); p.To = "훈춘"; p.Funds = 300; p.Members = 15; p.Horses = 2; return true; }; Do(s, "haul");
+            Assert.AreEqual(600, s.FundsAt(home)); Assert.AreEqual(25, s.G.Members); Assert.AreEqual(0, s.StoreOf("훈춘").Members); Assert.AreEqual(900, s.AllFunds); Assert.AreEqual(40, s.Troops);
+            for (int n = s.HaulDays(home, "훈춘"); n > 0; n--) s.EndTurn().GetAwaiter().GetResult();
+            Assert.IsEmpty(s.G.Convoys); var x = s.StoreOf("훈춘"); Assert.Greater(x.Members, 10); Assert.Greater(x.Funds, 250); Assert.AreEqual(3, x.Arms); Assert.AreEqual(2, x.Horses);
+            Assert.IsFalse(s.Ship(new HaulPlan { From = home, To = home, Funds = 5 })); Assert.IsFalse(s.Ship(new HaulPlan { From = home, To = "상하이", Funds = 5 }));
+            var one = Chief(3); Assert.IsFalse(one.CommandsAt("admin", one.G.Location).Contains("haul") && one.Usable("haul", one.G.Location), "창고가 하나면 숨는다");
+        }
+
+        [Test]
+        public void 유지비와_굶주림은_고을마다_따로_셈한다()
+        {
+            var s = TwoTowns(3); string home = s.OurSeat; var x = s.StoreOf("훈춘"); x.Members = 40; x.Funds = 0; Assert.Greater(s.Upkeep("훈춘"), 20); Assert.AreEqual(s.Upkeep(), s.Upkeep(home) + s.Upkeep("훈춘")); int was = s.GuardAt("훈춘"); Assert.Greater(was, 0);
+            s.EndTurn().GetAwaiter().GetResult(); Assert.Less(x.Morale, 62); Assert.Greater(s.FundsAt(home), 800);
+            x.Morale = 0; s.EndTurn().GetAwaiter().GetResult(); Assert.IsTrue(s.Lord); Assert.AreEqual(0, x.Members, "그 고을의 부대만 흩어진다"); Assert.Greater(s.StoreOf(home).Members, 20); Assert.IsFalse(s.G.SecondChance);
+        }
+
+        [Test]
+        public void 단체를_떠나면_창고도_비운다()
+        {
+            var s = TwoTowns(3); ((HeadlessView)s.View).Decide = r => 0; Do(s, "quit"); Assert.IsFalse(s.HasFaction); Assert.AreEqual(0, s.Troops); Assert.AreEqual(0, s.AllFunds);
+        }
+
+        [Test]
+        public void 자원을_하나로_모아_두던_옛_저장은_있던_고을의_창고로_옮긴다()
+        {
+            var s = TwoTowns(3); var g = Newtonsoft.Json.Linq.JObject.Parse(s.Serialize()); g.Remove("stores"); g.Remove("convoys"); g["v"] = 15;
+            foreach (var (k, v) in new[] { ("funds", 321), ("members", 55), ("morale", 71), ("arms", 4), ("drill", 3), ("horses", 6), ("mg", 2), ("intel", 9), ("pupils", 5) }) g[k] = v;
+            Assert.IsNotNull(GameSession.Summarize(s.Data, g.ToString())); Assert.IsTrue(s.Restore(g.ToString())); var x = s.StoreOf(s.OurSeat);
+            CollectionAssert.AreEqual(new[] { 321, 55, 71, 4, 3, 6, 2 }, new[] { x.Funds, x.Members, x.Morale, x.Arms, x.Drill, x.Horses, x.Mg }); Assert.AreEqual(9, s.IntelAt(s.G.Location)); Assert.AreEqual(5, s.G.Pupils); Assert.AreEqual(0, s.StoreOf("훈춘").Members);
+            var again = s.Serialize(); Assert.IsTrue(s.Restore(again)); Assert.AreEqual(321, s.G.Funds); Assert.AreEqual(again, s.Serialize());
+        }
+
+        [Test]
+        public void 이미_자리를_맡은_사람은_책임자_후보에서_빠진다()
+        {
+            var s = Chief(4); Assert.IsTrue(s.OpenBusiness("안도")); var b = s.BusinessAt("안도");
+            foreach (var i in s.Mine().Take(2)) { s.Man(i).Trust = 90; }
+            var who = s.Heads(); Assert.GreaterOrEqual(who.Count, 2); string x = who[0], y = who[1];
+            s.AssignManager(x, b); Assert.AreEqual(x, b.Manager); CollectionAssert.DoesNotContain(s.Heads(), x); CollectionAssert.Contains(s.Heads(), y);
+            s.AssignChief(y, "안도"); Assert.AreEqual(y, s.G.Chiefs["안도"]); CollectionAssert.DoesNotContain(s.Heads(), y); CollectionAssert.DoesNotContain(s.Heads(), x);
+            s.Dismiss(x); Assert.AreEqual("", b.Manager); CollectionAssert.Contains(s.Heads(), x);
         }
 
         /// <summary>성공할 때까지 되풀이한 뒤, 하기 전과 견줄 값을 돌려준다.</summary>
@@ -610,15 +729,15 @@ namespace IndependenceWar.Tests
         {
             var s = Chief(3); const string l = "신의주"; Assert.IsFalse(s.Held(l)); Assert.AreNotEqual(s.G.FactionId, s.FlagAt(l)); CollectionAssert.DoesNotContain(s.Reach(), l);
             s.G.Owner[l] = ""; s.G.Garrison[l] = 0; s.G.Taken[l] = s.G.Turn;
-            Assert.AreEqual(s.G.FactionId, s.FlagAt(l)); StringAssert.Contains(s.Fac(s.G.FactionId).Name, s.LandName(l)); CollectionAssert.Contains(s.Reach(), l); CollectionAssert.AreEqual(new[] { l }, s.Lands()); Assert.AreEqual("", s.NoRecruit(l));
-            s.G.Owner[l] = "joseon"; Assert.IsFalse(s.Held(l)); Assert.AreEqual("joseon", s.FlagAt(l)); Assert.IsEmpty(s.Lands());
+            Assert.AreEqual(s.G.FactionId, s.FlagAt(l)); StringAssert.Contains(s.Fac(s.G.FactionId).Name, s.LandName(l)); CollectionAssert.Contains(s.Reach(), l); CollectionAssert.AreEquivalent(new[] { "안도", l }, s.Lands()); Assert.AreEqual("", s.NoRecruit(l));
+            s.G.Owner[l] = "joseon"; Assert.IsFalse(s.Held(l)); Assert.AreEqual("joseon", s.FlagAt(l)); CollectionAssert.AreEqual(new[] { "안도" }, s.Lands());
         }
 
         [Test]
         public void 빈_고을은_찾아가_편입하고_통합한_단체의_고을은_저절로_들어온다()
         {
             var s = Chief(3); string l = s.Data.PlaceNames.First(z => s.Vacant(z) && !s.Safe(z)); Put(s, l); int income = s.PlaceIncome(); Assert.IsTrue(s.CommandsAt("admin", l).Contains("annex")); Do(s, "annex");
-            Assert.IsTrue(s.Freed(l)); Assert.AreEqual(2, s.G.Ap); Assert.AreEqual(income + 3, s.PlaceIncome()); Assert.IsFalse(s.CommandsAt("admin", l).Contains("annex"));
+            Assert.IsTrue(s.Freed(l)); Assert.AreEqual(2, s.G.Ap); Assert.AreEqual(income + s.Yield(l), s.PlaceIncome()); Assert.GreaterOrEqual(s.Yield(l), 3); Assert.IsFalse(s.CommandsAt("admin", l).Contains("annex"));
             foreach (var no in new[] { "용정", s.SeatOf("hong"), s.OurSeat }) { Put(s, no); Assert.IsFalse(s.CommandsAt("admin", no).Contains("annex"), no); Assert.IsFalse(s.CanAct("annex"), no); }
             string seat = s.SeatOf("hong"); s.G.Rep = 900; s.G.Relations["hong"] = 100; Put(s, seat); for (int i = 0; i < 40 && !s.Merged("hong"); i++) { s.G.Ap = 3; s.G.Relations["hong"] = 100; Do(s, "unify"); }
             Assert.IsTrue(s.Merged("hong")); Assert.IsTrue(s.Freed(seat)); Assert.AreEqual(s.G.FactionId, s.FlagAt(seat));
@@ -679,10 +798,10 @@ namespace IndependenceWar.Tests
         }
 
         [Test]
-        public void 땅을_다스리던_옛_저장은_본부로_바뀐다()
+        public void 땅을_다스리던_옛_저장은_세력권으로_바뀐다()
         {
-            var s = Chief(3); s.G.Version = 9; foreach (var h in s.G.Hq.ToList()) { s.G.Owner[h.Value] = h.Key; s.G.Garrison[h.Value] = 9; } s.G.Owner["신의주"] = "me"; s.G.Hq.Clear(); s.G.Guards.Clear();
-            var u = new GameSession(s.Data, new HeadlessView { Data = s.Data }, 1); Assert.IsTrue(u.Restore(s.Serialize())); Assert.AreNotEqual("", u.OurSeat); Assert.IsTrue(u.Freed("신의주"));
+            var s = Chief(3); s.G.Version = 9; foreach (var h in s.G.Hq.ToList()) { s.G.Owner[h.Value] = h.Key; s.G.Garrison[h.Value] = 9; } s.G.Owner["안도"] = s.G.Owner["신의주"] = "me"; s.G.Taken.Clear(); s.G.Hq.Clear(); s.G.Guards.Clear();
+            var u = new GameSession(s.Data, new HeadlessView { Data = s.Data }, 1); Assert.IsTrue(u.Restore(s.Serialize())); Assert.IsTrue(u.Freed("안도")); Assert.IsFalse(u.G.Hq.ContainsKey("me")); Assert.IsTrue(u.Freed("신의주"));
             Assert.IsFalse(u.G.Owner.Values.Any(f => f == "me" || (f != "" && u.Fac(f).Side == "K"))); foreach (var f in u.Data.KoreanFactions.Where(u.Alive)) Assert.AreNotEqual("", u.SeatOf(f), f); u.EndTurn().GetAwaiter().GetResult(); Assert.IsFalse(u.Busy);
         }
 
@@ -715,13 +834,13 @@ namespace IndependenceWar.Tests
         }
 
         [Test]
-        public void 대표는_결사대를_보내고_결과를_듣는다()
+        public void 대표는_특수임무를_맡기고_결과를_듣는다()
         {
             var seen = new HashSet<string>();
             for (int seed = 1; seed < 40; seed++)
             {
                 var s = Chief(seed); var v = (HeadlessView)s.View; s.G.Funds = 500; s.G.Heat = 0; s.G.Ap = 3; Assert.IsFalse(s.CommandsAt("state", s.G.Location).Contains("covert")); v.Decide = r => r.Choices.FindIndex(c => !c.Off);
-                Do(s, "squad"); var x = s.G.Tasks.Single(z => z.Kind == "strike"); Assert.IsFalse(s.InOp); foreach (var i in x.Who) StringAssert.Contains("특수작전", s.Doing(i)); Assert.AreNotEqual("", s.Why("squad")); int fav = s.FavorOf(x.Location), rep = s.G.Rep;
+                Do(s, "squad"); var x = s.G.Tasks.Single(z => z.Kind == "strike"); Assert.IsFalse(s.InOp); foreach (var i in x.Who) StringAssert.Contains("특수임무", s.Doing(i)); Assert.AreNotEqual("", s.Why("squad")); int fav = s.FavorOf(x.Location), rep = s.G.Rep;
                 var u = new GameSession(s.Data, new HeadlessView { Data = s.Data }, 1); Assert.IsTrue(u.Restore(s.Serialize())); Assert.AreEqual(1, u.G.Tasks.Count(z => z.Kind == "strike"));
                 for (int n = 0; n < 12 && s.G.Tasks.Contains(x) && !s.G.Over; n++) { s.G.Morale = 70; s.EndTurn().GetAwaiter().GetResult(); } Assert.IsFalse(s.G.Tasks.Contains(x));
                 bool ok = s.G.Strikes.Contains(x.Arg); seen.Add((ok ? "성공" : "실패") + (x.Who.Any(i => s.Man(i).Jail > 0) ? "체포" : "탈출")); if (ok) Assert.Greater(s.FavorOf(x.Location), fav); Assert.IsFalse(s.G.Captive); foreach (var i in x.Who) Assert.AreNotEqual(x.Id, s.Man(i).Task);
@@ -807,8 +926,8 @@ namespace IndependenceWar.Tests
         public void 고을에_수비대를_따로_두지_않는다()
         {
             var s = Chief(3); Assert.IsFalse(s.IsAction("gar")); Assert.IsTrue(s.CommandsAt("state", s.G.Location).Contains("enlist")); Assert.IsFalse(s.CommandsAt("admin", s.G.Location).Contains("enlist"));
-            s.G.Members = 12; int few = s.GuardAt(s.OurSeat); s.G.Members = 60; Assert.Greater(s.GuardAt(s.OurSeat), few); // 대원이 많을수록 본부를 잘 지킨다
-            s.G.Owner["신의주"] = ""; s.G.Taken["신의주"] = s.G.Turn; s.G.Garrison["신의주"] = 14; s.G.Guards["me"] = 15; s.G.Version = 10;
+            s.G.Members = 12; int few = s.GuardAt(s.OurSeat); s.G.Members = 60; Assert.Greater(s.GuardAt(s.OurSeat), few); // 대원이 많을수록 고을을 잘 지킨다
+            s.G.Owner["신의주"] = ""; s.G.Taken["신의주"] = s.G.Turn; s.G.Garrison["신의주"] = 14; s.G.Guards["me"] = 15; s.G.Version = 10; s.G.Taken.Remove("안도"); s.G.Hq["me"] = "안도";
             var u = new GameSession(s.Data, new HeadlessView { Data = s.Data }, 1); Assert.IsTrue(u.Restore(s.Serialize())); Assert.AreEqual(80, u.G.Members); Assert.AreEqual(0, u.G.Garrison["신의주"]); // 옛 저장의 경비는 본대로 돌아온다
             var again = new GameSession(s.Data, new HeadlessView { Data = s.Data }, 1); Assert.IsTrue(again.Restore(u.Serialize())); Assert.AreEqual(80, again.G.Members);
         }
@@ -834,7 +953,7 @@ namespace IndependenceWar.Tests
         [Test]
         public void 모든_명령이_한_부서에만_있다()
         {
-            var seen = new Dictionary<string, HashSet<string>>(); var home = new Dictionary<string, string> { ["duty"] = "admin", ["enlist"] = "state", ["claim"] = "admin", ["op"] = "state", ["drill"] = "state", ["rifle"] = "state", ["scout"] = "state", ["covert"] = "state", ["donate"] = "money", ["smuggle"] = "money", ["biz"] = "money", ["rob"] = "money", ["work"] = "money", ["self"] = "admin", ["lecture"] = "admin", ["abroad"] = "admin", ["rally"] = "foreign", ["radio"] = "foreign", ["conf"] = "foreign", ["lobby"] = "foreign", ["rescue"] = "state", ["us"] = "foreign", ["su"] = "foreign", ["cn"] = "foreign", ["dip"] = "foreign", ["unify"] = "foreign", ["spread"] = "foreign" };
+            var seen = new Dictionary<string, HashSet<string>>(); var home = new Dictionary<string, string> { ["duty"] = "admin", ["enlist"] = "state", ["annex"] = "admin", ["op"] = "state", ["drill"] = "state", ["rifle"] = "state", ["scout"] = "state", ["covert"] = "state", ["donate"] = "money", ["smuggle"] = "money", ["biz"] = "money", ["rob"] = "money", ["work"] = "money", ["self"] = "admin", ["lecture"] = "admin", ["abroad"] = "admin", ["rally"] = "foreign", ["radio"] = "foreign", ["conf"] = "foreign", ["lobby"] = "foreign", ["rescue"] = "state", ["us"] = "foreign", ["su"] = "foreign", ["cn"] = "foreign", ["dip"] = "foreign", ["unify"] = "foreign", ["spread"] = "foreign" };
             void Look(GameSession s) { foreach (var l in s.Data.PlaceNames) foreach (var spot in GameSession.SpotKeys) { var a = s.CommandsAt(spot, l); Assert.AreEqual(a.Count, a.Distinct().Count()); foreach (var c in a) { if (!seen.ContainsKey(c)) seen[c] = new HashSet<string>(); seen[c].Add(spot); } } }
             var x = Start(Options("man", "gunjeong", "", "normal"), 3); x.G.Heat = 10; x.Me.Rank = 1; Look(x); x.Me.Rank = 5; Look(x); var held = x.Crew()[0]; x.Man(held).Jail = 3; Look(x); x.Man(held).Jail = 0; Look(Start(Options("man", "", "", "normal"), 3)); Look(Start(Options("lord", "", "안도", "normal"), 3)); Look(OnMission("", 7));
             foreach (var c in seen) Assert.AreEqual(1, c.Value.Count, c.Key); foreach (var h in home) Assert.AreEqual(h.Value, seen[h.Key].Single(), h.Key);
@@ -896,7 +1015,7 @@ namespace IndependenceWar.Tests
             var old = SaveStore.Folder; var dir = Path.Combine(Path.GetTempPath(), "iw_save_" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(dir);
             try
             {
-                SaveStore.Folder = dir; Assert.AreEqual(8, SaveStore.Slots); File.WriteAllText(Path.Combine(dir, "save.json"), "옛 기록"); SaveStore.Adopt(); Assert.AreEqual("옛 기록", SaveStore.Read(1)); Assert.IsFalse(File.Exists(Path.Combine(dir, "save.json")));
+                SaveStore.Folder = dir; Assert.IsFalse(SaveStore.Noticed); SaveStore.Noticed = true; Assert.IsTrue(SaveStore.Noticed); Assert.AreEqual(8, SaveStore.Slots); File.WriteAllText(Path.Combine(dir, "save.json"), "옛 기록"); SaveStore.Adopt(); Assert.AreEqual("옛 기록", SaveStore.Read(1)); Assert.IsFalse(File.Exists(Path.Combine(dir, "save.json")));
                 for (int n = 0; n <= 8; n++) Assert.IsTrue(SaveStore.Write(n, "기록 " + n)); for (int n = 0; n <= 8; n++) Assert.AreEqual("기록 " + n, SaveStore.Read(n));
                 File.WriteAllText(Path.Combine(dir, "save.json"), "자리가 없다"); SaveStore.Adopt(); Assert.IsTrue(File.Exists(Path.Combine(dir, "save.json"))); Assert.AreEqual("기록 1", SaveStore.Read(1));
                 SaveStore.Delete(4); Assert.IsFalse(SaveStore.Exists(4)); Assert.IsNull(SaveStore.Read(4)); Assert.IsTrue(SaveStore.Exists(5));

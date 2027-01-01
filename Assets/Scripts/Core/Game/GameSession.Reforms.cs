@@ -69,9 +69,8 @@ namespace IndependenceWar.Core
             foreach (var f in who.Skip(1))
             {
                 var r = G.Factions[f];
-                if (ours) Apply(new Effects(Dowry(f)) { ["horse"] = r.Horses, ["mg"] = Math.Min(1, r.Mg) }, true);
-                else { var k = G.Factions[core]; k.Members += Round(r.Members * .7); k.Funds += Round(r.Funds * .5); k.Horses += r.Horses; k.Mg += r.Mg; k.Arms = Math.Max(k.Arms, r.Arms); k.Drill = Math.Max(k.Drill, r.Drill); }
-                Fold(f, core);
+                var seat = SeatOf(f); if (!ours) { var k = G.Factions[core]; k.Members += Round(r.Members * .7); k.Funds += Round(r.Funds * .5); k.Horses += r.Horses; k.Mg += r.Mg; k.Arms = Math.Max(k.Arms, r.Arms); k.Drill = Math.Max(k.Drill, r.Drill); }
+                Fold(f, core); if (ours) Welcome(f, seat, new Effects(Dowry(f)) { ["horse"] = r.Horses, ["mg"] = Math.Min(1, r.Mg) });
                 foreach (var p in G.Men.Values.Where(p => p.Faction == f))
                 {
                     p.Faction = core; p.Post = "";

@@ -11,7 +11,7 @@ namespace IndependenceWar
     /// <summary>새 이야기: 난이도, 인물 만들기, 소속. 언제나 개인으로 시작한다.</summary>
     static class NewGameWizard
     {
-        static readonly string[] StatHelp = { "이끄는 병력과 버티는 힘", "총과 칼의 위력", "작전과 정보, 매복", "본부와 사업, 교섭", "사람을 얻고 돈을 모으는 힘" };
+        static readonly string[] StatHelp = { "이끄는 병력과 버티는 힘", "총과 칼의 위력", "작전과 정보, 매복", "고을과 사업, 교섭", "사람을 얻고 돈을 모으는 힘" };
         static readonly Dictionary<string, int[]> Presets = new Dictionary<string, int[]> { ["고르게"] = new[] { 22, 22, 22, 22, 22 }, ["지휘관"] = new[] { 40, 34, 16, 6, 14 }, ["참모"] = new[] { 22, 6, 44, 26, 12 }, ["교섭가"] = new[] { 10, 4, 20, 34, 42 }, ["비우기"] = new int[5] };
 
         /// <summary>돌아가면 null</summary>
@@ -66,7 +66,7 @@ namespace IndependenceWar
                 if (o.FactionId != "")
                 {
                     var z = D.Factions[o.FactionId]; r.Add(El("mug", Face(z.Leader), El("grow", Text(z.Name, "nm"), Text($"{D.People[z.Leader].Name} {z.Title}", "muted"), Text($"“{D.Dialogue.FactionIntro[o.FactionId]}”", "quote"))));
-                    r.Add(Ledger("본부", z.Home)); r.Add(Ledger("병력", $"{z.Members * 10}명")); r.Add(Text(z.Desc, "tip")); r.Add(Ledger("하는 일", "회의에서 임무를 받고, 모금과 훈련, 작전과 교섭을 맡는다. 품팔이와 의뢰, 의거 같은 개인의 일도 할 수 있다."));
+                    r.Add(Ledger("머무는 고을", z.Home)); r.Add(Ledger("병력", $"{z.Members * 10}명")); r.Add(Text(z.Desc, "tip")); r.Add(Ledger("하는 일", "회의에서 임무를 받고, 모금과 훈련, 작전과 교섭을 맡는다. 품팔이와 의뢰, 의거 같은 개인의 일도 할 수 있다."));
                     if (z.Far) r.Add(Text("만주까지는 태평양을 건너야 한다. 상하이까지 두 턴에서 세 턴이 걸린다.", "tip"));
                 }
                 else { r.Add(Text("무소속", "tt")); r.Add(Text("어디에도 속하지 않고 용정에서 홀로 시작한다. 의뢰와 품팔이로 먹고살며 들어갈 단체를 찾거나, 동지를 모아 새 단체를 세운다.", "p")); r.Add(Ledger("하는 일", "품팔이, 의뢰, 탐문, 수련, 의거. 회의와 임무, 공적과 급료는 없다.")); }

@@ -28,6 +28,13 @@ namespace IndependenceWar
             stage.Add(panel); Keep(ref panelScroll, ref panelKey, b, tab);
         }
 
+        /// <summary>창고 하나의 형편</summary>
+        string StoreText(string key)
+        {
+            var z = G.StoreAt(key); return $"군자금 {z.Funds}{(S.Lord ? $" (턴마다 {Ko.Signed(S.NetOf(key))})" : "")}, 병력 {z.Members * 10}명\n<size=15><color={Ko.Muted}>사기 {GameSession.Of("morale", z.Morale)}, 무장 {GameSession.Of("arms", z.Arms)}, 훈련도 {GameSession.Of("drill", z.Drill)}"
+                + (z.Horses > 0 ? $", 군마 {z.Horses * 10}필" : "") + (z.Mg > 0 ? $", 기관총 {z.Mg}정" : "") + "</color></size>";
+        }
+
         void Goal(VisualElement b)
         {
             // 앞날의 사건은 알리지 않는다. 싸움이 코앞일 때만 소문이 돈다
@@ -46,11 +53,12 @@ namespace IndependenceWar
             {
                 if (S.HasFaction)
                 {
-                    x.Add(Ledger("군자금", G.Funds + (S.Lord ? $", 턴마다 {Ko.Signed(S.PlaceIncome() + S.BusinessTotal() - S.Upkeep())}" : ""))); x.Add(Ledger("본대 병력", $"{G.Members * 10}명")); x.Add(Ledger("사기", GameSession.Of("morale", G.Morale)));
-                    x.Add(Ledger("무장", GameSession.Of("arms", G.Arms))); x.Add(Ledger("훈련도", GameSession.Of("drill", G.Drill))); x.Add(Ledger("군마", $"{G.Horses * 10}필")); x.Add(Ledger("기관총", G.Mg.ToString()));
+                    foreach (var k in S.StoreKeys()) x.Add(Ledger(GameSession.StoreName(k), StoreText(k)));
+                    if (S.StoreKeys().Count > 1 || G.Convoys.Count > 0) x.Add(Ledger("모두 더하면", $"군자금 {S.AllFunds}, 병력 {S.Troops * 10}명"));
+                    foreach (var c in G.Convoys) x.Add(Ledger("수송 중", $"{c.From}에서 {Ko.Ro(c.To)}, {c.Left}턴 남음. 군자금 {c.Load.Funds}, 대원 {c.Load.Members * 10}명"));
                 }
-                if (G.Pupils > 0) x.Add(Ledger("제자", $"{GameSession.Of("pupil", G.Pupils)}. 동지를 찾고 맞는 성공률 +{S.PupilHelp}%")); foreach (var c in app.Data.Finale.Allies.Where(c => S.PatronsOf(c.Key) > 0)) x.Add(Ledger($"{c.Value.Name} 유력자", $"{GameSession.Of("patron", S.PatronsOf(c.Key))}명. 얻는 지지 +{S.PatronsOf(c.Key) * 15}%"));
-                x.Add(Ledger("명성", G.Rep + (S.FameLevel > 0 ? $", {GameSession.Of("fame", S.FameLevel)}단계" : ""))); x.Add(Ledger("정보", GameSession.Of("intel", G.Intel))); x.Add(Ledger("경계도", $"{GameSession.Of("heat", G.Heat)}, {S.ChaseAt}부터 추격{(S.Covered ? ". 자취를 감추었다" : "")}")); if (S.FameLevel > 0 && S.Bound == "") x.Add(Ledger("밀정이 알아볼 위험", $"턴마다 {S.SpyChance()}%"));
+                if (G.Pupils > 0) x.Add(Ledger($"{G.Location} 제자", $"{GameSession.Of("pupil", G.Pupils)}. 동지를 찾고 맞는 성공률 +{S.PupilHelp}%")); foreach (var c in app.Data.Finale.Allies.Where(c => S.PatronsOf(c.Key) > 0)) x.Add(Ledger($"{c.Value.Name} 유력자", $"{GameSession.Of("patron", S.PatronsOf(c.Key))}명. 얻는 지지 +{S.PatronsOf(c.Key) * 15}%"));
+                x.Add(Ledger("명성", G.Rep + (S.FameLevel > 0 ? $", {GameSession.Of("fame", S.FameLevel)}단계" : ""))); foreach (var z in G.Stores.Where(z => z.Value.Intel > 0)) x.Add(Ledger($"{z.Key} 정보", GameSession.Of("intel", z.Value.Intel))); x.Add(Ledger("경계도", $"{GameSession.Of("heat", G.Heat)}, {S.ChaseAt}부터 추격{(S.Covered ? ". 자취를 감추었다" : "")}")); if (S.FameLevel > 0 && S.Bound == "") x.Add(Ledger("밀정이 알아볼 위험", $"턴마다 {S.SpyChance()}%"));
             }));
             if (S.Lord) return;
             b.Add(Fold(S.HasFaction ? "신분과 권한" : "단체에 들어가면 열리는 일", x =>
@@ -127,7 +135,7 @@ namespace IndependenceWar
 
         void Business(VisualElement b, string at, Action<Func<System.Threading.Tasks.Task>> pick)
         {
-            if (!S.Lord) b.Add(Ledger("단체 군자금", G.Funds.ToString()));
+            b.Add(Ledger(S.Lord ? "군자금" : "단체 군자금", $"{at} {S.FundsAt(at)}")); b.Add(Text("사업은 그 고을의 창고에서 돈을 쓰고, 번 돈도 그곳에 쌓인다. 세력권 밖의 사업은 가장 가까운 세력권 고을의 창고를 쓴다.", "tip"));
             b.Add(Text($"운영하는 사업  <size=15><color={Ko.Muted}>턴마다 {Ko.Signed(S.BusinessTotal())}</color></size>", "h3 group"));
             string purse = S.Lord ? "군자금" : "단체 군자금", trade = S.Pl(at).Trade;
             if (S.CanOpenShop(at))
@@ -140,7 +148,7 @@ namespace IndependenceWar
                 var d = app.Data.Economy.Business[z.Kind]; int cost = S.BusinessCost(z.Kind, z.Level);
                 bool staff = z.Manager != "" || S.Heads().Count > 0; var who = !staff ? El("ph") : Tile("pick", () => pick(() => Forms.ChooseManager(app, z, () => { })), "select", z.Manager != "" ? Face(z.Manager) : El("ph")); who.tooltip = staff ? "책임자 바꾸기" : "";
                 b.Add(El("row shop", who, El("grow", Text($"{z.Location} {d.Name} {GameSession.Of("shop", z.Level)}단계", "strong"), Text(z.Shut > 0 ? $"수색으로 {z.Shut}턴 휴업" : $"수입 {S.BusinessIncome(z, true)}, 수색 위험 {S.BusinessRisk(z)}%", "small"), z.Manager == "" ? Text(staff ? "책임자가 없다. 왼쪽 칸을 눌러 앉힌다" : "책임자가 없다", "small warn") : null),
-                    z.Level >= GameSession.ShopTop || G.Funds < cost ? null : Btn($"키우기 -{cost}", () => pick(() => { S.GrowBusiness(z.Id); return System.Threading.Tasks.Task.CompletedTask; }), "btn sm", !S.Locked)));
+                    z.Level >= GameSession.ShopTop || S.FundsAt(z.Location) < cost ? null : Btn($"키우기 -{cost}", () => pick(() => { S.GrowBusiness(z.Id); return System.Threading.Tasks.Task.CompletedTask; }), "btn sm", !S.Locked)));
             }
         }
 
@@ -155,12 +163,12 @@ namespace IndependenceWar
             void One(string f)
             {
                 var z = S.Fac(f); var c = S.Cities(f); bool with = f != "me" && S.Merged(f), gone = with || (f != "me" && S.Root(f) != f), us = f == G.FactionId; var rel = S.Rel(f);
-                var state = with ? "우리와 통합" : gone ? $"{S.Fac(S.Root(f)).Short}에 들어감" : us ? c.Count > 0 ? $"우리 단체, 본부 {c[0]}{(S.Lands().Count > 0 ? $", 세력권 {S.Lands().Count}곳" : "")}" : "우리 단체, 본부 없음" : (S.Allied(f) ? "협력 중, " : "") + (c.Count > 2 ? $"다스리는 고을 {c.Count}곳" : z.Side == "K" ? $"본부 {c.FirstOrDefault()}" : string.Join("·", c));
+                var state = with ? "우리와 통합" : gone ? $"{S.Fac(S.Root(f)).Short}에 들어감" : us ? (S.Lord ? "우리 단체" : $"우리 단체, 대표는 {S.SeatOf(f)}에 있음") + (S.Lands().Count > 0 ? $", 세력권 {S.Lands().Count}곳" : S.Lord ? ", 세력권 없음" : "") : (S.Allied(f) ? "협력 중, " : "") + (c.Count > 2 ? $"다스리는 고을 {c.Count}곳" : z.Side == "K" ? $"대표는 {c.FirstOrDefault()}에 있음" : string.Join("·", c));
                 b.Add(El("row", Flag(f, "big"), El("grow", Text(z.Name, "strong"), Text(state, "muted small")), us || gone || z.Side == "J" || !rel.HasValue ? null : Text($"<size=15><color={Ko.Muted}>관계</color></size> {Of("rel", rel ?? 0)}", rel >= 50 ? "good strong" : "strong")).Also(e => e.style.marginTop = 10));
                 b.Add(Fold("자세히", x =>
                 {
                     x.Add(El("row", Face(z.Leader), El("grow", Text($"{S.Name(z.Leader)} {z.Title}", "strong"), Text($"“{S.FactionSay(f)}”", "small")).Also(e => e.style.marginLeft = 12)));
-                    x.Add(Ledger("병력", $"{S.TroopsOf(f) * 10}명")); if (c.Count > 0) x.Add(Ledger(z.Side == "K" ? "본부" : "다스리는 고을", string.Join("·", c)));
+                    x.Add(Ledger("병력", $"{S.TroopsOf(f) * 10}명")); if (c.Count > 0) x.Add(Ledger(us && S.Lord ? "세력권" : z.Side == "K" ? "대표가 있는 곳" : "다스리는 고을", string.Join("·", c)));
                     if (us && S.Lands().Count > 0) x.Add(Ledger("세력권", string.Join("·", S.Lands())));
                     if (z.Perk != "" && z.Side != "J") x.Add(Ledger("협력하면", Ko.Up(z.Perk)));
                 }, "fac" + f));

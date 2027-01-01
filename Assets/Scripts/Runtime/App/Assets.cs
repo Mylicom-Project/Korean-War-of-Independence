@@ -20,6 +20,8 @@ namespace IndependenceWar
 
         public static GameData LoadData() => GameData.Load(n => Resources.Load<TextAsset>("Data/" + n).text);
         public static Texture2D Portrait(GameData d, string who) => Texture("Art/Portraits/" + (d.People.TryGetValue(who, out var p) && !string.IsNullOrEmpty(p.Face) ? p.Face : who));
+        /// <summary>네 부서의 놋쇠 아이콘</summary>
+        public static Texture2D Desk(string name) => Texture("UI/ico_" + name);
         public static Texture2D Scene(string name) => Texture("Art/Scenes/" + name);
 
         // ── 전장의 사람과 물건 ──

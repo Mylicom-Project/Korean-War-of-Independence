@@ -14,10 +14,10 @@ namespace IndependenceWar.Core
         {
             if (Busy || G.Over) return;
             Busy = true; var reports = new List<TaskReport>(); var news = new List<string>();
-            foreach (var x in G.Tasks) x.Left--;
+            Gather(); foreach (var x in G.Tasks) x.Left--;
             var done = G.Tasks.Where(x => x.Left <= 0).ToList(); G.Tasks.RemoveAll(x => x.Left <= 0);
-            foreach (var x in done) { var s = Take(); var r = Settle(x); if (r == null) continue; reports.Add(r); if (!Lord && r.Ok) Merit(G_Hero, 4); Close(r, s, x.Cost); }
-            var trade = RunBusinesses(); bool caught = G.Heat >= 100; int up = Upkeep(), income = PlaceIncome(); Settlement(up, income, news);
+            foreach (var x in done) { using var here = At(x.Location); var s = Take(); var r = Settle(x); if (r == null) continue; reports.Add(r); if (!Lord && r.Ok) Merit(G_Hero, 4); Close(r, s, x.Cost); }
+            var trade = RunBusinesses(); Haul(news); bool caught = G.Heat >= 100; int up = Upkeep(), income = PlaceIncome(); Settlement(news);
             foreach (var c in G.Chiefs) { AddBase(c.Key, 3 + Round(Man(c.Value).Stats[3] / 22.0)); Merit(c.Value, 3); }
             if (G.Turn % 3 == 0) foreach (var l in G.Worn.Keys.ToList()) if (G.Worn[l] > 0) G.Worn[l]--;
             foreach (var i in Mine()) TickPerson(i, news); FreeExiles();
@@ -28,7 +28,7 @@ namespace IndependenceWar.Core
             {
                 View.Render(); Fx(reports.Any(r => r.BadText != null) ? "bad" : "good"); var led = new List<(string, string)>();
                 if (trade.Count > 0) led.Add(("사업", string.Join("\n", trade)));
-                if (Lord) led.Add(("살림", $"본부 수입과 성금 {Up("+" + income)}유지비 {Dn("-" + up)}"));
+                if (Lord) led.Add(("살림", $"고을 수입과 성금 {Up("+" + income)}유지비 {Dn("-" + up)}"));
                 if (news.Count > 0) led.Add(("소식", string.Join("\n", news)));
                 await Tell("보고", Today, "확인했다", null, "", "wide", reports.Count > 0 ? new Block { Kind = Block.Type.Report, Reports = reports } : null, led.Count > 0 ? Block.Ledger(led) : null);
             }
@@ -42,12 +42,13 @@ namespace IndependenceWar.Core
             await MapEvents(); if (await Settled()) return;
             if (InJail && --G.Jail == 0) await Release();
             if (Bound == "") { await Posters(); Hunt(); View.Render(); await Intercept(); if (await Settled()) return; await Informer(); } // 숨어 지내는 동안에는 추격대가 찾지 못한다
+            CloseErrand();
             if (G.Regroup)
             {
                 G.Regroup = false;
                 await View.Ask(new ModalRequest { Title = "잿더미에서 다시", Date = Today, Art = "night", Text = "깃발은 찢어졌고 명부의 절반에 줄이 그어졌다. 새벽이 되자 흩어졌던 사람들이 하나둘 산막으로 돌아왔다.\n다음에 또 무너지면 그때는 정말 끝이다.", Choices = { new Choice("다시 시작한다", (G.Budding ? "" : "대원 70명 이상, ") + "사기 28 이상으로 추스른다. 추격이 끊긴다") } });
             }
-            if (Data.Events.Story.TryGetValue(G.Turn, out var st)) await Story(st, G.Turn); else if (Bound == "" && !Data.Reforms.ContainsKey(G.Turn) && R.Next() < (G.Turn <= FirstYearEnd ? .62 : .25)) await SmallEvent();
+            if (Data.Events.Story.TryGetValue(G.Turn, out var st)) await Story(st, G.Turn); else if (Bound == "" && !Data.Reforms.ContainsKey(G.Turn) && Calling() is string call && call != "") await ErrandEvent(call); else if (Bound == "" && !Data.Reforms.ContainsKey(G.Turn) && R.Next() < (G.Turn <= FirstYearEnd ? .62 : .25)) await SmallEvent();
             if (await Settled()) return;
             if (Data.Reforms.ContainsKey(G.Turn)) G.LateReforms.Add(G.Turn);
             while (Bound == "" && G.LateReforms.Count > 0) { int n = G.LateReforms[0]; G.LateReforms.RemoveAt(0); await Reform(Data.Reforms[n], n < G.Turn); }
@@ -58,17 +59,14 @@ namespace IndependenceWar.Core
         }
 
         /// <summary>살림을 셈한다.</summary>
-        void Settlement(int up, int income, List<string> news)
+        void Settlement(List<string> news)
         {
             bool exposed = G.Heat >= 100; Snap s;
             void Tidings(string t) { news.Add($"{t} {Sum(s)}"); Done(s, t, "bad"); }
             if (Lord)
             {
-                Apply(new Effects { ["funds"] = income - up }); if (Perk("imsi")) Apply(new Effects { ["rep"] = 1 }, true); Note($"유지비 {up} 지출, 본부 수입과 성금 {income}.");
-                s = Take();
-                if (G.Funds == 0 && !LongWar) { Apply(new Effects { ["morale"] = -7, ["trustAll"] = -5 }); Tidings("군자금이 바닥나 끼니를 걸렀다. 동지들의 믿음이 흔들린다."); }
-                else if (G.Funds == 0) { Apply(new Effects { ["morale"] = -2, ["trustAll"] = -1, ["members"] = G.Members > 8 ? -Math.Max(1, G.Members / 20) : 0 }); Tidings(G.Members < s.Num["members"] ? "군자금이 바닥나 대원 몇이 고향으로 돌아갔다." : "군자금이 바닥나 끼니를 걸렀다."); }
-                Apply(new Effects { ["morale"] = LongWar ? (G.Heat >= 70 ? -2 : 0) - (Weary && G.Morale > 40 ? 1 : 0) - (G.Morale > 75 ? 3 : 0) : G.Heat >= 70 ? -5 : (G.Turn < 7 ? -2 : -3) - (G.Morale > 75 ? 3 : 0) }, true);
+                if (Perk("imsi")) Apply(new Effects { ["rep"] = 1 }, true); Note($"유지비 {Upkeep()} 지출, 고을 수입과 성금 {PlaceIncome()}."); bool hungry = false; var keys = StoreKeys();
+                foreach (var key in keys) using (At(key)) Keep(key, keys.Count > 1 ? key + ": " : "", ref hungry, news);
                 if (exposed) { s = Take(); Apply(new Effects { ["members"] = -4, ["heat"] = -35, ["morale"] = -6 }); Tidings("은신처가 드러나 대원들이 붙잡혔다."); }
             }
             else if (HasFaction)
@@ -157,14 +155,37 @@ namespace IndependenceWar.Core
                 Block.Ledger(Paths().Select(p => (p.Name, p.Closed != "" ? $"{p.Hint} <color={Muted}>{p.Closed}.</color>" : p.Hint)).ToList()));
         }
 
+        /// <summary>한 창고의 한 턴: 들어오고 나가는 돈, 끼니, 사기</summary>
+        void Keep(string key, string at, ref bool hungry, List<string> news)
+        {
+            Snap s; void Tidings(string t) { news.Add($"{at}{t} {Sum(s)}"); Done(s, at + t, "bad"); } int up = Upkeep(key); bool post = key != OurSeat && key != G.Location; // 대표가 없는 고을
+            Apply(new Effects { ["funds"] = PlaceIncome(key) - up }); s = Take(); int faith = hungry ? 0 : 1; // 믿음은 여러 고을이 굶어도 한 번만 떨어진다
+            if (G.Funds == 0 && up > 0 && !LongWar) { Apply(new Effects { ["morale"] = -7, ["trustAll"] = -5 * faith }); hungry = true; Tidings("군자금이 바닥나 끼니를 걸렀다. 동지들의 믿음이 흔들린다."); }
+            else if (G.Funds == 0 && up > 0) { int was = G.Members; Apply(new Effects { ["morale"] = -2, ["trustAll"] = -faith, ["members"] = G.Members > 8 ? -Math.Max(1, G.Members / 20) : 0 }); hungry = true; Tidings(G.Members < was ? "군자금이 바닥나 대원 몇이 고향으로 돌아갔다." : "군자금이 바닥나 끼니를 걸렀다."); }
+            if (post && (G.Members == 0 || G.Morale <= 40)) return; // 떨어져 지키는 부대의 사기는 세월만으로 40 아래로 내려가지 않는다
+            Apply(new Effects { ["morale"] = LongWar ? (G.Heat >= 70 ? -2 : 0) - (Weary && G.Morale > 40 ? 1 : 0) - (G.Morale > 75 ? 3 : 0) : G.Heat >= 70 ? -5 : (G.Turn < 7 ? -2 : -3) - (G.Morale > 75 ? 3 : 0) }, true);
+        }
+
+        /// <summary>사기가 0이 된 고을의 부대는 흩어진다. 다른 고을에 버틸 병력이 있으면 단체는 무너지지 않는다.</summary>
+        void Scatter()
+        {
+            foreach (var k in StoreKeys())
+            {
+                var x = G.StoreAt(k); if (x.Morale > 0 || StoreKeys().Where(z => z != k && G.StoreAt(z).Morale > 0).Sum(z => G.StoreAt(z).Members) <= 3) continue;
+                if (x.Members > 0) { var t = $"{k}의 사기가 바닥나 대원 {x.Members * 10}명이 흩어졌다."; Note(t, "bad"); View.Toast(t); }
+                x.Members = 0; x.Rest();
+            }
+        }
+
         /// <summary>단체가 무너졌는지 본다. 두 번째로 무너지면 무소속으로 돌아가 이야기를 이어 간다.</summary>
         void Check()
         {
-            if (G.Budding && G.Members >= 8) G.Budding = false; // 막 세운 단체는 병력이 없어도 무너지지 않는다
-            if (G.Over || !Lord || (G.Morale > 0 && (G.Members > 3 || G.Budding))) return;
+            if (G.Budding && Troops >= 8) G.Budding = false; // 막 세운 단체는 병력이 없어도 무너지지 않는다
+            if (G.Over || !Lord) return; Scatter(); var main = StoreOf(OurSeat);
+            if (StoreKeys().All(k => G.StoreAt(k).Morale > 0) && (Troops > 3 || G.Budding)) return;
             if (!G.SecondChance && G.Difficulty != "hard")
             {
-                G.SecondChance = true; if (!G.Budding) G.Members = Math.Max(G.Members, 7); G.Morale = Math.Max(G.Morale, 28); G.Heat = Math.Min(G.Heat, 25); G.Hunters.Clear();
+                G.SecondChance = true; if (!G.Budding && Troops < 7) main.Members += 7 - Troops; foreach (var k in StoreKeys()) G.StoreAt(k).Morale = Math.Max(G.StoreAt(k).Morale, 28); G.Heat = Math.Min(G.Heat, 25); G.Hunters.Clear();
                 Note("<b>부대가 무너졌으나 살아남은 이들이 다시 모였다.</b> 두 번째 기회는 없다.", "bad"); G.Regroup = true; return;
             }
             Note($"<b>{Josa(Fac(G.FactionId).Name, "이", "가")} 무너졌다.</b> 무소속으로 돌아가 다시 길을 찾는다.", "bad");
@@ -188,12 +209,12 @@ namespace IndependenceWar.Core
             return (r >= 5 && g >= 3) || n >= 7 ? "S" : (r >= 5 && g >= 1) || n >= 4 ? "A" : r >= 3 || n >= 1 ? "B" : "C";
         }
 
-        public int Score() => Round(G.Victories * 18 + G.Rep + (Lord ? AlliedCount * 14 + Loyal() * 10 + Mine().Count * 5 + G.Members + (OurSeat != "" ? 10 : 0) + G.Taken.Count * 10 : Me.Merit * .6 + G.DutiesDone * 15 + Friends() * 6) + G.Strikes.Count * 40);
+        public int Score() => Round(G.Victories * 18 + G.Rep + (Lord ? AlliedCount * 14 + Loyal() * 10 + Mine().Count * 5 + Troops + (OurSeat != "" ? 10 : 0) + G.Taken.Count * 10 : Me.Merit * .6 + G.DutiesDone * 15 + Friends() * 6) + G.Strikes.Count * 40);
 
         List<(string, string)> TallyStats()
         {
             var t = new List<(string, string)> { ("작전 승리", G.Victories.ToString()) };
-            if (Lord) t.AddRange(new[] { ("동지", Mine().Count.ToString()), ("대원", (G.Members * 10).ToString()), ("세력권에 넣은 고을", G.Taken.Count.ToString()), ("협력·통합", AlliedCount.ToString()) });
+            if (Lord) t.AddRange(new[] { ("동지", Mine().Count.ToString()), ("대원", (Troops * 10).ToString()), ("세력권에 넣은 고을", G.Taken.Count.ToString()), ("협력·통합", AlliedCount.ToString()) });
             else t.AddRange(new[] { ("신분", HasFaction ? Posts[Me.Rank].Name : "무소속"), ("공적", HasFaction ? Me.Merit.ToString() : ""), ("임무 완수", HasFaction || G.DutiesDone > 0 ? G.DutiesDone.ToString() : ""), ("친한 동지", Friends().ToString()) }.Where(x => x.Item2 != ""));
             if (G.Strikes.Count > 0) t.Add(("의거", G.Strikes.Count.ToString()));
             t.Add(("연합국 지지", string.Join(" · ", Finale.Allies.Keys.Select(c => $"{SupportOf(c)}%")))); t.Add(("명성", G.Rep.ToString())); t.Add(("점수", Score().ToString()));
@@ -208,18 +229,18 @@ namespace IndependenceWar.Core
             if (Lord)
             {
                 who = AtHand().OrderByDescending(i => Man(i).Stats[2]).FirstOrDefault() ?? G_Hero;
-                var k = Data.KoreanFactions.FirstOrDefault(f => f != G.FactionId && Alive(f) && Rel(f) >= 75); var weak = Cities(G.FactionId).Concat(G.Taken.Keys).FirstOrDefault(l => !Safe(l) && Pl(l).Adjacent.Any(Risky) && GuardAt(l) < 8);
-                return (who, G.Morale < 30 ? "사기가 바닥에 가깝습니다. 0이 되면 모두 흩어집니다. 식사 모임과 본부 정비로 추슬러야 합니다."
+                var k = Data.KoreanFactions.FirstOrDefault(f => f != G.FactionId && Alive(f) && Rel(f) >= 75); var weak = Lands().FirstOrDefault(l => !Safe(l) && Pl(l).Adjacent.Any(Risky) && GuardAt(l) < 8);
+                return (who, G.Morale < 30 ? "사기가 바닥에 가깝습니다. 0이 되면 모두 흩어집니다. 식사 모임과 고을 정비로 추슬러야 합니다."
                     : G.Budding ? NoRecruit(G.Location) != "" ? $"{NoRecruit(G.Location)}고 합니다. 다른 고을로 옮겨 모집하십시오." : "아직 병력이 없습니다. 군무에서 대원 모집부터 하십시오. 80명이 모이면 단체의 틀이 섭니다."
-                    : G.Members < 8 ? "대원이 너무 적습니다. 군무에서 대원 모집을 하십시오. 조계와 일본군 세력권에서는 모집할 수 없습니다."
+                    : Troops < 8 ? "대원이 너무 적습니다. 군무에서 대원 모집을 하십시오. 조계와 일본군 세력권에서는 모집할 수 없습니다."
                     : Jailed().Count > 0 ? $"{Josa(Name(Jailed()[0]), "이", "가")} 붙잡혀 있습니다. 구출이나 석방 공작을 서두르십시오."
-                    : G.Funds < Upkeep() ? "다음 턴 유지비도 모자랍니다. 재무에서 돈을 마련해야 합니다."
+                    : StoreKeys().FirstOrDefault(k => G.StoreAt(k).Funds + NetOf(k) < 0) is string poor ? poor == StoreKey(G.Location) ? "다음 턴 유지비도 모자랍니다. 재무에서 돈을 마련해야 합니다." : $"{poor}의 군자금이 다음 턴이면 바닥납니다. 내무의 수송으로 돈을 보내십시오."
                     : G.Turn < 3 ? "부서를 고르면 할 일이 보입니다. 직접 나서면 행동력을 쓰고, 내무에서 동지를 파견하면 쓰지 않습니다."
-                    : OurSeat == "" ? $"아직 본부가 없습니다. {NextSeat()}에 본부를 마련하는 것이 어떻겠습니까. 뒤에 다시 옮길 수 있습니다."
+                    : OurSeat == "" ? NextSeat() is string open ? $"아직 세력권이 없습니다. {Ro(open)} 가서 내무의 세력권 편입을 고르는 것이 어떻겠습니까. 창고와 책임자를 둘 수 있습니다." : LongRoad()
                     : k != null ? $"{Josa(Fac(k).Short, "이", "가")} 우리를 깊이 믿습니다. {SeatOf(k)}에서 통합을 제의할 때입니다."
                     : G.Heat >= ChaseAt && !Covered ? "경계도가 높습니다. 군무에서 잠행하거나, 동지에게 흔적 지우기를 맡기십시오."
                     : left <= 2 && left > 0 ? $"일본군이 크게 움직인다는 소문이 돕니다. 지금 손이 빈 동지는 {Ready(G.Location, true).Count}명입니다. 임무를 줄이십시오."
-                    : weak != null ? $"적과 맞닿은 {weak}에 지킬 병력이 모자랍니다. 군무에서 대원을 더 모집하십시오."
+                    : weak != null ? $"적과 맞닿은 {weak}에 지킬 병력이 모자랍니다. 그곳에서 대원을 모집하거나 내무의 수송으로 병력을 보내십시오."
                     : AlliedCount < 3 ? "외무에서 다른 단체에 서신을 보내거나 찾아가 교섭하십시오. 관계가 50이면 싸울 때 돕고, 75면 하나가 될 수 있습니다." : LongRoad());
             }
             if (InJail) return (who, $"벽을 두드리며 하루를 센다. {G.Jail}턴이 지나면 나갈 수 있다. 턴을 마치며 견디자.");
@@ -229,11 +250,11 @@ namespace IndependenceWar.Core
                 who = G.Men.TryGetValue(Leader, out var lm) && lm.Status != Status.Dead ? Leader : G_Hero; var d = G.Duty;
                 return (who, left <= 1 && left > 0 ? Data.Line(who, "soon") : d == null ? Data.Line(who, "stay", TurnsToCouncil) : d.Got < d.Need ? Data.DutyWords(who, d.Kind)[1] : Data.Line(who, "more", TurnsToCouncil));
             }
-            return (who, HostAt(G.Location) != "" ? $"여기에 {Fac(HostAt(G.Location)).Name}의 본부가 있군. 내무에 들러 가입하겠다고 말해 볼까." : "어느 단체의 본부를 찾아가 볼까. 아니면 뜻이 맞는 사람 둘과 돈을 모아 직접 단체를 세워도 좋겠지.");
+            return (who, HostAt(G.Location) != "" ? $"여기에 {Fac(HostAt(G.Location)).Name}의 대표가 머물고 있군. 내무에 들러 가입하겠다고 말해 볼까." : "어느 단체의 대표를 찾아가 볼까. 아니면 뜻이 맞는 사람 둘과 돈을 모아 직접 단체를 세워도 좋겠지.");
         }
 
-        /// <summary>본부를 두고 대원을 모집할 수 있는 가장 가까운 고을</summary>
-        string NextSeat() => Where.Where(l => NoSeat(l) == "" && NoRecruit(l) == "").OrderBy(l => Hops(G.Location, l)).First();
+        /// <summary>세력권에 넣고 대원을 모집할 수 있는 가장 가까운 고을</summary>
+        string NextSeat() => Where.Where(l => Vacant(l) && NoRecruit(l) == "").OrderBy(l => Hops(G.Location, l)).FirstOrDefault();
 
         /// <summary>단체가 자리를 잡은 뒤, 세 갈래 길 가운데 가까운 것을 짚는다.</summary>
         string LongRoad()

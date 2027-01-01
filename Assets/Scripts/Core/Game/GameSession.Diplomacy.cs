@@ -73,7 +73,7 @@ namespace IndependenceWar.Core
         {
             if (Busy || G.Over || Bound != "" || !Partners().Contains(f)) return "";
             Busy = true; var z = Fac(f); var L = Deals(f).OrderBy(d => d.No != "" ? 1 : 0).ToList();
-            var ask = new ModalRequest { Title = z.Name, Style = "wide picks", Date = $"{(z.Side == "K" ? "본부 " : "")}{MeetAt(f)}{(With(f) ? "" : $", 여기서 {Hops(G.Location, MeetAt(f))}")}", Text = $"관계 {Of("rel", Rel(f) ?? 0)}, {Stance(f)}. {(z.Perk == "" ? "" : (Allied(f) ? "지금 얻는 것: " : "관계 50부터 얻는 것: ") + z.Perk + ".")}" };
+            var ask = new ModalRequest { Title = z.Name, Style = "wide picks", Date = $"{MeetAt(f)}{(With(f) ? "" : $", 여기서 {Hops(G.Location, MeetAt(f))}")}", Text = $"관계 {Of("rel", Rel(f) ?? 0)}, {Stance(f)}. {(z.Perk == "" ? "" : (Allied(f) ? "지금 얻는 것: " : "관계 50부터 얻는 것: ") + z.Perk + ".")}" };
             foreach (var d in L) ask.Choices.Add(new Choice(d.Name, d.No != "" ? d.No : d.Info, d.No != "")); ask.Choices.Add(Choice.Close("그만둔다"));
             int n = await View.Ask(ask); Busy = false; if (n >= L.Count) return "";
             var x = L[n];

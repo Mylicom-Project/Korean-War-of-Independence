@@ -77,9 +77,11 @@ namespace IndependenceWar
             }
             if (S.Lord)
             {
-                int net = S.PlaceIncome() + S.BusinessTotal() - S.Upkeep();
-                Add("funds", "군자금", G.Funds.ToString(), Ko.Signed(net), G.Funds < S.Upkeep());
-                Add("members", "병력", (G.Members * 10).ToString(), "명", G.Members < 8);
+                var key = S.StoreKey(G.Location); int net = S.NetOf(key); bool many = S.StoreKeys().Count > 1; // 지금 일하는 고을의 창고를 보인다
+                if (many) s.Add(Text(GameSession.StoreName(key), "stat-at")); // 고을 이름은 맨 앞에 한 번만 적는다
+                Add("funds", "군자금", G.Funds.ToString(), Ko.Signed(net), G.Funds + net < 0);
+                Add("members", "병력", (G.Members * 10).ToString(), S.Troops != G.Members ? $"명, 전체 {S.Troops * 10}" : "명", S.Troops < 8);
+                if (many) { var all = string.Join("\n", S.StoreKeys().Select(k => { var z = G.StoreAt(k); return $"{k}: 군자금 {z.Funds}, 병력 {z.Members * 10}명, 사기 {z.Morale}"; })); stats["funds"].tooltip += "\n" + all; stats["members"].tooltip += "\n" + all; }
                 Add("morale", "사기", G.Morale.ToString(), "/" + GameSession.Top("morale"), G.Morale < 30);
             }
             else
@@ -96,7 +98,7 @@ namespace IndependenceWar
 
         static readonly Dictionary<string, string> Tips = new Dictionary<string, string>
         {
-            ["funds"] = "임무와 출전, 유지비에 쓴다. 작은 숫자는 턴마다 드나드는 돈", ["members"] = "출전할 수 있는 본대 인원. 30명 아래로 줄면 무너진다", ["morale"] = "0이 되면 모두 흩어진다. 식사 모임과 본부 정비, 승리로 오른다",
+            ["funds"] = "이 고을의 일과 출전, 유지비에 쓴다. 세력권 밖에서는 가장 가까운 세력권 고을의 돈을 쓴다. 작은 숫자는 턴마다 드나드는 돈", ["members"] = "이 고을에서 출전할 수 있는 대원. 모든 고을을 더해 30명 아래로 줄면 무너진다", ["morale"] = "이 고을 부대의 사기. 0이 되면 이곳의 부대가 흩어진다. 식사 모임과 고을 정비, 승리로 오른다",
             ["merit"] = "쌓이면 다음 회의에서 승진한다", ["purse"] = "내 돈. 선물과 식사 모임에 쓴다", ["rep"] = "영입과 교섭, 모금을 돕는다. 단계가 오를수록 밀정이 알아보기 쉽고 토벌대가 더 일찍 쫓아온다", ["heat"] = "추격 옆의 숫자에 이르면 토벌대가 쫓아온다. 군무에서 잠행하면 내려가고 두 턴 동안 자취를 감춘다",
         };
 
@@ -113,9 +115,10 @@ namespace IndependenceWar
             footer.Clear();
             footer.Add(Tile("me", () => OpenPerson(GameSession.G_Hero), "select", Face(GameSession.G_Hero), El("", Text(S.Name(GameSession.G_Hero), "nm"), Text(S.HeroTitle, "muted small"))));
             var (who, line) = S.Advice(); var d = G.Duty; bool ok = d != null && d.Got >= d.Need, mine = S.HasFaction && !S.Lord && d != null && S.Bound == "";
-            var head = mine ? $"<size=15><color={Ko.Muted}>맡은 임무</color></size>  {app.Data.Work.Duties[d.Kind].Name}  <color={(ok ? Ko.Good : Ko.Gold)}>{GameSession.Shown(d.Kind, d.Got)}/{GameSession.Shown(d.Kind, d.Need)}</color>" : S.InOp ? $"<size=15><color={Ko.Muted}>특수작전</color></size>  <color={Ko.Gold}>{S.OpName}</color>" : who != GameSession.G_Hero ? S.Name(who) : "";
+            var want = S.Bound == "" ? S.Wanting : "";
+            var head = mine ? $"<size=15><color={Ko.Muted}>맡은 임무</color></size>  {app.Data.Work.Duties[d.Kind].Name}  <color={(ok ? Ko.Good : Ko.Gold)}>{GameSession.Shown(d.Kind, d.Got)}/{GameSession.Shown(d.Kind, d.Need)}</color>" : S.InOp ? $"<size=15><color={Ko.Muted}>특수작전</color></size>  <color={Ko.Gold}>{S.OpName}</color>" : want != "" ? $"<size=15><color={Ko.Muted}>임무</color></size>  {want} 책임자 임명  <color={Ko.Gold}>{S.ErrandLeft}턴 남음</color>" : who != GameSession.G_Hero ? S.Name(who) : "";
             // 스스로 하는 생각이면 바로 왼쪽의 초상과 이름을 되풀이하지 않는다
-            footer.Add(El("say thin", who != GameSession.G_Hero ? Face(who) : null, El("grow", head != "" ? Text(head, "h") : null, Text(line, "p")), Jump(mine && !ok ? d.Kind : null)));
+            footer.Add(El("say thin", who != GameSession.G_Hero ? Face(who) : null, El("grow", head != "" ? Text(head, "h") : null, Text(line, "p")), want != "" && S.Heads().Count > 0 ? Btn(mine ? $"{want} 책임자 고르기" : "책임자 고르기", () => Run(Forms.ChooseChief(app, want, Done)), "btn go sm", !S.Busy) : null, Jump(mine && !ok ? d.Kind : null)));
             var gems = El("gems"); for (int i = 0; i < app.Data.Balance.ActionPoints; i++) gems.Add(El("gem" + (i < G.Ap ? "" : " off")));
             footer.Add(El("aps", Text("행동력", "muted small"), gems));
             int idle = S.Lord ? S.Crew().Count(S.Idle) : 0;
@@ -156,21 +159,22 @@ namespace IndependenceWar
             void Go(string k) { spot = spot == k ? "" : k; Render(); }
 
             var plate = El("plate frame", El("row", Flag(S.FlagAt(L), "big"), El("", Text(L, "nm"), Text(S.SideName(L), "muted"))));
-            if (S.InOp) plate.Add(OpList()); plate.Add(Fold("고을 형편", b => PlaceInfo(b, L), "place")); city.Add(plate);
-            city.Add(El("sites frame", Text("사람과 길", "muted small"), Site("home", S.Folk(L).Count > 0 ? $"{S.Folk(L).Count}명이 머문다" : "머무는 사람이 없다"), S.Roads(L).Count == 0 ? null : Site("post", $"갈 수 있는 고을 {S.Roads(L).Count}곳")));
+            plate.Add(Scroll("", S.InOp ? OpList() : null, Fold("고을 형편", b => PlaceInfo(b, L), "place")));
+            var left = El("lefts"); left.pickingMode = PickingMode.Ignore; left.Add(plate); city.Add(left); // 판이 길어지면 아래 단추를 덮지 않고 안에서 굴린다
+            left.Add(El("sites frame", Text("사람과 길", "muted small"), Site("home", S.Folk(L).Count > 0 ? $"{S.Folk(L).Count}명이 머문다" : "머무는 사람이 없다"), S.Roads(L).Count == 0 ? null : Site("post", $"갈 수 있는 고을 {S.Roads(L).Count}곳")));
             VisualElement Site(string k, string sub) => Btn2(GameSession.Spots[k].name, sub, () => Go(k), "btn line " + k + (spot == k ? " on" : ""), true, "select");
-            city.Add(Btn("지도 보기", () => Open(true, spot), "btn viewbtn"));
+            left.Add(Btn("지도 보기", () => Open(true, spot), "btn viewbtn"));
 
             var row = El("spots"); row.pickingMode = PickingMode.Ignore;
             var open = GameSession.Ministries.Where(k => S.SpotOpen(k, L)).ToList();
-            foreach (var k in open) row.Add(Btn2(GameSession.Spots[k].name, S.SpotBrief(k), () => Go(k), "btn dep-" + k + (spot == k ? " on" : ""), true, "select"));
+            foreach (var k in open) row.Add(Tile("btn dep-" + k + (spot == k ? " on" : ""), () => Go(k), "select", Image(GameAssets.Desk(k), "ico"), El("col", Text(GameSession.Spots[k].name, "t"), Text(S.SpotBrief(k), "s"))));
             // 고를 것이 없는 부서는 숨기고, 하나도 없으면 까닭을 한 줄로 적는다
             if (open.Count == 0) row.Add(Text(S.Bound != "" ? $"{S.Bound}. 지금 할 수 있는 일이 없다." : !at ? $"당신은 {G.Location}에 있다. 이곳에 와야 일을 할 수 있다." : G.Ap < 1 ? "행동력을 다 썼다. 턴을 마치면 다시 찬다." : "지금 이 고을에서 할 수 있는 일이 없다.", "tip frame idle"));
             city.Add(row);
             if (spot == "") { menuKey = ""; return; }
 
             var body = Scroll("body"); body.Add(Text(S.SpotDesc(spot), "tip"));
-            city.Add(El("menu frame dep-" + spot, El("ph-head", Text(GameSession.Spots[spot].name), Btn("닫기", () => { spot = ""; Render(); }, "btn sm")), body));
+            city.Add(El("menu frame dep-" + spot, El("ph-head", El("row", GameSession.Ministries.Contains(spot) ? Image(GameAssets.Desk(spot), "ico") : null, Text(GameSession.Spots[spot].name)), Btn("닫기", () => { spot = ""; Render(); }, "btn sm")), body));
             Keep(ref menuScroll, ref menuKey, body, L + spot);
             if (spot == "home")
             {
@@ -256,7 +260,7 @@ namespace IndependenceWar
         {
             var box = El("teamwork", Text("단체에 속해야 할 수 있는 일", "side-h team"));
             foreach (var g in GameSession.GroupWork[spot].GroupBy(k => GameSession.CommandRank[k]).OrderBy(g => g.Key)) box.Add(Ledger($"{S.Posts[g.Key].Name}부터", string.Join(", ", g.Select(S.CommandName))));
-            box.Add(Text("독립군 단체의 본부에 가서 내무의 단체 가입을 고르면 단체에 들어간다.", "tip")); body.Add(box);
+            box.Add(Text("독립군 단체의 대표가 머무는 고을에 가서 내무의 단체 가입을 고르면 단체에 들어간다.", "tip")); body.Add(box);
         }
 
         VisualElement Command(string name, int ap, string info, string gain, string detail, Action act)
@@ -285,15 +289,16 @@ namespace IndependenceWar
         void PlaceInfo(VisualElement b, string l)
         {
             PlaceFacts(b, l); b.Add(Text(S.FeatureText(l), "small"));
-            b.style.width = 260;
+            b.style.width = 330;
         }
 
-        /// <summary>그 고을의 주인과 본부, 지키는 병력, 업종</summary>
+        /// <summary>그 고을의 주인과 머무는 단체, 지키는 병력, 업종</summary>
         void PlaceFacts(VisualElement b, string l)
         {
-            b.Add(Ledger("다스리는 곳", S.LandName(l))); foreach (var f in S.OrgsAt(l)) b.Add(Ledger("본부", S.Fac(f).Short + (S.Rel(f).HasValue ? $", 관계 {GameSession.Of("rel", S.Rel(f).Value)}" : "")));
+            if (G.StoreAt(l) is var mind && (mind.Intel > 0 || mind.Pupils > 0)) b.Add(Ledger("정보와 제자", $"정보 {GameSession.Of("intel", mind.Intel)}, 제자 {GameSession.Of("pupil", mind.Pupils)}"));
+            b.Add(Ledger("다스리는 곳", S.LandName(l))); foreach (var f in S.OrgsAt(l)) b.Add(Ledger("머무는 단체", S.Fac(f).Short + (S.Rel(f).HasValue ? $", 관계 {GameSession.Of("rel", S.Rel(f).Value)}" : "")));
             var c = S.Own(l); if (S.SideOf(l) == "C" && S.Rel(c).HasValue) b.Add(Ledger("이곳 세력과의 관계", GameSession.Of("rel", S.Rel(c).Value)));
-            if (S.MineAt(l) || S.Freed(l)) b.Add(Ledger("지키는 병력", "본대")); else if (S.GuardAt(l) > 0) b.Add(Ledger(S.OrgsAt(l).Count > 0 ? "본부 경비" : "수비", $"{S.GuardAt(l) * 10}명")); if (S.MineAt(l)) { b.Add(Ledger("본부 기반", GameSession.Of("base", G.Base[l]))); b.Add(Ledger("본부 책임자", S.PlaceHead(l))); }
+            if (S.MineAt(l) || S.Freed(l)) { b.Add(Ledger("창고", StoreText(l))); b.Add(Ledger("지키는 힘", $"{S.GuardAt(l) * 10}명 몫")); } else if (S.GuardAt(l) > 0) b.Add(Ledger(S.OrgsAt(l).Count > 0 ? "단체 경비" : "수비", $"{S.GuardAt(l) * 10}명")); if (S.Held(l)) { b.Add(Ledger("고을 기반", GameSession.Of("base", G.Base[l]))); b.Add(Ledger("고을 책임자", S.PlaceHead(l))); }
             var shop = S.BusinessAt(l); b.Add(Ledger("동포 지지", GameSession.Of("favor", S.FavorOf(l)))); b.Add(Ledger("할 수 있는 사업", app.Data.Economy.Business[S.Pl(l).Trade].Name + (shop != null ? $" {GameSession.Of("shop", shop.Level)}단계 운영 중" : "")));
         }
 

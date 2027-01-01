@@ -68,24 +68,34 @@
 .header { height: 74px; flex-direction: row; align-items: center; padding: 0 16px 4px 22px; background-image: resource("UI/bar_top"); -unity-slice-bottom: 6; -unity-slice-top: 6; -unity-slice-left: 1; -unity-slice-right: 1; flex-shrink: 0; }
 .footer { height: 114px; flex-direction: row; align-items: center; padding: 6px 16px 4px 16px; background-image: resource("UI/bar_bottom"); -unity-slice-bottom: 6; -unity-slice-top: 6; -unity-slice-left: 1; -unity-slice-right: 1; flex-shrink: 0; }
 .stage { flex-grow: 1; flex-shrink: 1; flex-basis: 0; overflow: hidden; }
-.date { font-size: 25px; margin-right: 24px; white-space: nowrap; }
-.stats { flex-direction: row; justify-content: center; }
-.stat { flex-direction: row; align-items: center; margin: 0 12px; }
-.stat .n { font-size: 16px; color: #b5a98f; margin-right: 6px; }
-.stat .v { font-size: 27px; -unity-font-definition: resource("Fonts/Head"); }
+.date { font-size: 25px; margin-right: 16px; white-space: nowrap; }
+.stats { flex-direction: row; justify-content: center; margin: 0 8px 0 12px; }
+.stat { flex-direction: row; align-items: center; margin: 0 7px; }
+.stat-at { font-size: 18px; color: #f0e2c0; margin-right: 4px; white-space: nowrap; align-self: center; -unity-font-definition: resource("Fonts/Head"); }
+.stat .n { font-size: 16px; color: #b5a98f; margin-right: 4px; }
+.stat .v { font-size: 25px; -unity-font-definition: resource("Fonts/Head"); }
 .stat .x { font-size: 15px; color: #b5a98f; margin-left: 4px; }
 .stat.hot .v, .stat.hot .x { color: #f0866c; }
 .pop { position: absolute; font-size: 21px; -unity-font-definition: resource("Fonts/Head"); right: -12px; bottom: -8px; text-shadow: 1px 1px 3px #000; transition-property: translate, opacity; transition-duration: 1.3s; }
 .pop.go { translate: 0 -26px; opacity: 0; }
-.plate { position: absolute; left: 20px; top: 18px; padding: 13px 24px 15px 18px; }
+.lefts { position: absolute; left: 16px; top: 18px; bottom: 20px; align-items: flex-start; }
+.lefts > .frame { flex-shrink: 0; }
+.lefts > .plate, .lefts > .placecard { flex-shrink: 1; min-height: 0; margin-bottom: 12px; }
+.lefts > .sites { margin-top: auto; margin-bottom: 12px; }
+.lefts > .viewbtn { position: relative; left: 0; bottom: 0; margin: 0; flex-shrink: 0; }
+.lefts .row { flex-shrink: 0; }
+.lefts .unity-scroll-view { flex-shrink: 1; min-height: 0; }
+.plate { padding: 13px 18px 15px 18px; }
 .plate .nm { font-size: 29px; -unity-font-definition: resource("Fonts/Head"); }
 .viewbtn { position: absolute; left: 16px; bottom: 20px; }
 .spots { position: absolute; left: 200px; right: 180px; bottom: 16px; flex-direction: row; justify-content: center; }
-.spots .btn { width: 190px; padding: 14px 6px 17px 6px; margin: 0 5px; flex-shrink: 1; }
-.spots .t { font-size: 21px; -unity-text-align: middle-center; }
-.spots .s { -unity-text-align: middle-center; font-size: 14px; }
+.spots .btn { width: 236px; height: 88px; padding: 0 12px 2px 16px; margin: 0 6px; flex-shrink: 1; flex-direction: row; align-items: center; }
+.spots .ico { width: 62px; height: 62px; margin-right: 13px; flex-shrink: 0; }
+.spots .btn:hover .ico { scale: 1.06 1.06; }
+.spots .t { font-size: 24px; color: #f6e7c4; -unity-text-align: middle-left; }
+.spots .s { -unity-text-align: middle-left; font-size: 14px; margin-top: 2px; }
 /* 숙소와 역참: 부처의 일과 달리 사람과 길을 다루므로 왼쪽에 따로 둔다 */
-.sites { position: absolute; left: 16px; bottom: 82px; width: 172px; padding: 9px 10px 5px 10px; }
+.sites { width: 172px; padding: 9px 10px 5px 10px; }
 .sites .muted { margin: 0 0 6px 4px; }
 .sites .btn.line { flex-direction: column; align-items: flex-start; padding: 8px 12px 10px 14px; margin-bottom: 5px; border-left-width: 4px; border-left-color: #6f93a8; }
 .sites .s { font-size: 14px; }
@@ -151,7 +161,8 @@
 .node .lab.u { left: -85px; top: -47px; -unity-text-align: middle-center; }
 .node .lab.d { left: -85px; top: 20px; -unity-text-align: middle-center; }
 .node .ph { position: absolute; left: -23px; top: -78px; width: 46px; height: 56px; }
-.placecard { position: absolute; left: 18px; top: 16px; width: 400px; }
+.placecard { width: 400px; }
+.placecard > .body { flex-shrink: 1; min-height: 0; }
 .placecard .facts { margin-top: 8px; }
 .placecard .facts .txt { white-space: normal; margin-top: 3px; }
 .map { background-color: #2b3537; overflow: hidden; }
@@ -355,28 +366,28 @@
 .spots .btn.dep-admin, .deps .btn.dep-admin { background-image: resource("UI/dep_admin"); }
 .spots .btn.dep-admin:hover, .deps .btn.dep-admin:hover { background-image: resource("UI/dep_admin_hover"); }
 .spots .btn.dep-admin.on, .deps .btn.dep-admin.on { background-image: resource("UI/dep_admin_on"); color: #fff6e2; }
-.menu.dep-admin .ph-head { border-bottom-width: 2px; border-bottom-color: #7d9c68; }
-.menu.dep-admin .ph-head Label, .modal.dep-admin .tt { color: #c0d0a2; }
-.menu.dep-admin .btn.line, .modal.dep-admin .in .btn.line { border-left-width: 4px; border-left-color: #7d9c68; }
+.menu.dep-admin .ph-head { border-bottom-width: 2px; border-bottom-color: #6f9a78; }
+.menu.dep-admin .ph-head Label, .modal.dep-admin .tt { color: #b6d1ae; }
+.menu.dep-admin .btn.line, .modal.dep-admin .in .btn.line { border-left-width: 4px; border-left-color: #6f9a78; }
 .spots .btn.dep-state, .deps .btn.dep-state { background-image: resource("UI/dep_state"); }
 .spots .btn.dep-state:hover, .deps .btn.dep-state:hover { background-image: resource("UI/dep_state_hover"); }
 .spots .btn.dep-state.on, .deps .btn.dep-state.on { background-image: resource("UI/dep_state_on"); color: #fff6e2; }
-.menu.dep-state .ph-head { border-bottom-width: 2px; border-bottom-color: #b9603f; }
-.menu.dep-state .ph-head Label, .modal.dep-state .tt { color: #e6ab8c; }
-.menu.dep-state .btn.line, .modal.dep-state .in .btn.line { border-left-width: 4px; border-left-color: #b9603f; }
+.menu.dep-state .ph-head { border-bottom-width: 2px; border-bottom-color: #a84a3a; }
+.menu.dep-state .ph-head Label, .modal.dep-state .tt { color: #e6aa92; }
+.menu.dep-state .btn.line, .modal.dep-state .in .btn.line { border-left-width: 4px; border-left-color: #a84a3a; }
 .spots .btn.dep-money, .deps .btn.dep-money { background-image: resource("UI/dep_money"); }
 .spots .btn.dep-money:hover, .deps .btn.dep-money:hover { background-image: resource("UI/dep_money_hover"); }
 .spots .btn.dep-money.on, .deps .btn.dep-money.on { background-image: resource("UI/dep_money_on"); color: #fff6e2; }
-.menu.dep-money .ph-head { border-bottom-width: 2px; border-bottom-color: #c8973a; }
+.menu.dep-money .ph-head { border-bottom-width: 2px; border-bottom-color: #c99a45; }
 .menu.dep-money .ph-head Label, .modal.dep-money .tt { color: #e8c97f; }
-.menu.dep-money .btn.line, .modal.dep-money .in .btn.line { border-left-width: 4px; border-left-color: #c8973a; }
+.menu.dep-money .btn.line, .modal.dep-money .in .btn.line { border-left-width: 4px; border-left-color: #c99a45; }
 .spots .btn.dep-foreign, .deps .btn.dep-foreign { background-image: resource("UI/dep_foreign"); }
 .spots .btn.dep-foreign:hover, .deps .btn.dep-foreign:hover { background-image: resource("UI/dep_foreign_hover"); }
 .spots .btn.dep-foreign.on, .deps .btn.dep-foreign.on { background-image: resource("UI/dep_foreign_on"); color: #fff6e2; }
-.menu.dep-foreign .ph-head { border-bottom-width: 2px; border-bottom-color: #5f8dab; }
+.menu.dep-foreign .ph-head { border-bottom-width: 2px; border-bottom-color: #5688ad; }
 .menu.dep-foreign .ph-head Label, .modal.dep-foreign .tt { color: #aecadb; }
-.menu.dep-foreign .btn.line, .modal.dep-foreign .in .btn.line { border-left-width: 4px; border-left-color: #5f8dab; }
-.spots .s { color: #f3f0e4; }
+.menu.dep-foreign .btn.line, .modal.dep-foreign .in .btn.line { border-left-width: 4px; border-left-color: #5688ad; }
+.spots .s { color: #d8cfba; }
 .sites .btn.line.home { border-left-color: #b9707c; }
 .sites .btn.line.post { border-left-color: #5f938c; }
 /* 수치의 색 */
@@ -404,7 +415,13 @@
 .spots .idle { padding: 14px 24px 16px 24px; margin: 0; }
 /* 파견 창: 부서, 갈래와 임무, 고을과 대상 */
 .deps { margin-bottom: 6px; }
-.deps .btn { opacity: .55; min-width: 128px; margin-right: 8px; -unity-text-align: middle-center; }
+.deps .btn { opacity: .6; min-width: 142px; height: 54px; padding: 0 18px 1px 10px; margin-right: 8px; flex-direction: row; align-items: center; }
+.deps .ico { width: 38px; height: 38px; margin-right: 10px; }
+.deps .t { font-size: 19px; color: #f6e7c4; }
+.spots .btn.dep-admin, .spots .btn.dep-state, .spots .btn.dep-money, .spots .btn.dep-foreign, .deps .btn { -unity-slice-left: 28; -unity-slice-right: 28; -unity-slice-top: 28; -unity-slice-bottom: 28; -unity-slice-scale: .5px; }
+.ph-head .ico { width: 42px; height: 42px; margin-right: 12px; }
+.modal .top.desk { flex-direction: row; align-items: center; }
+.modal .top.desk .ico { width: 58px; height: 58px; margin-right: 16px; flex-shrink: 0; }
 .deps .btn:hover { opacity: .85; }
 .deps .btn.on { opacity: 1; }
 .errands { padding: 6px 12px 8px 12px; margin-bottom: 8px; background-color: rgba(0,0,0,.22); border-radius: 3px; }

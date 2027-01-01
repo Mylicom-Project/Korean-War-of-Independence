@@ -15,7 +15,7 @@ namespace IndependenceWar.Core
     {
         sealed class Snap
         {
-            public string Faction, Hide, Seat; public HashSet<string> Taken; public Dictionary<string, int> Patrons; public bool Tired; public int Level; public Dictionary<string, int> Favor; public int Jail, Rank, Hunters, Shops, Clue, Fund, Arm, Prep, Got; public Policy Policy; public Duty Duty; public string Op;
+            public string Faction, Hide, Seat, At; public Dictionary<string, int[]> Kept; public HashSet<string> Taken; public Dictionary<string, int> Patrons; public bool Tired; public int Level; public Dictionary<string, int> Favor; public int Jail, Rank, Hunters, Shops, Clue, Fund, Arm, Prep, Got; public Policy Policy; public Duty Duty; public string Op;
             public Dictionary<string, int> Num, Rel, Support, Base, Rich; public HashSet<string> Allies;
             public Dictionary<string, Was> Men;
         }
@@ -33,12 +33,22 @@ namespace IndependenceWar.Core
             }
         }
 
+        /// <summary>모든 고을의 것을 더해 견주는 값. 나머지는 그 고을의 값만 본다.</summary>
+        static readonly string[] Summed = { "funds", "members", "horse", "mg" };
+        int Whole(string k) => Summed.Contains(k) ? Total(k) : Value(k);
+        /// <summary>창고가 여럿일 때, 늘거나 준 고을이 하나면 그 이름을 적는다.</summary>
+        string Whose(Snap a, string k)
+        {
+            int n = Array.IndexOf(Summed, k); if (n < 0 || StoreKeys().Count < 2) return "";
+            var L = G.Stores.Where(x => x.Value.Get(k) != (a.Kept.TryGetValue(x.Key, out var was) ? was[n] : 0)).Select(x => x.Key).ToList(); return L.Count == 1 && L[0] != "" ? $" ({L[0]})" : "";
+        }
+
         /// <summary>일을 하기 전의 상태를 적어 둔다.</summary>
         Snap Take() => new Snap
         {
-            Faction = G.FactionId, Seat = OurSeat, Taken = new HashSet<string>(G.Taken.Keys), Patrons = new Dictionary<string, int>(G.Patrons), Tired = G.Tired, Level = FameLevel, Favor = new Dictionary<string, int>(G.Favor), Jail = G.Jail, Rank = Me.Rank, Hunters = G.Hunters.Count, Shops = G.Businesses.Count, Policy = G.Policy, Duty = G.Duty, Got = G.Duty?.Got ?? 0,
+            At = Here_, Kept = G.Stores.ToDictionary(x => x.Key, x => Summed.Select(x.Value.Get).ToArray()), Faction = G.FactionId, Seat = OurSeat, Taken = new HashSet<string>(G.Taken.Keys), Patrons = new Dictionary<string, int>(G.Patrons), Tired = G.Tired, Level = FameLevel, Favor = new Dictionary<string, int>(G.Favor), Jail = G.Jail, Rank = Me.Rank, Hunters = G.Hunters.Count, Shops = G.Businesses.Count, Policy = G.Policy, Duty = G.Duty, Got = G.Duty?.Got ?? 0,
             Op = G.Op, Clue = G.Plot.Clue, Fund = G.Plot.Fund, Arm = G.Plot.Arm, Hide = G.Plot.Hide, Prep = PrepOf(G.Op),
-            Num = Counted.ToDictionary(k => k, Value), Rel = new Dictionary<string, int>(G.Relations), Support = Finale.Allies.Keys.ToDictionary(k => k, SupportOf), Base = new Dictionary<string, int>(G.Base),
+            Num = Counted.ToDictionary(k => k, Whole), Rel = new Dictionary<string, int>(G.Relations), Support = Finale.Allies.Keys.ToDictionary(k => k, SupportOf), Base = new Dictionary<string, int>(G.Base),
             Rich = new Dictionary<string, int>(G.Rich), Allies = new HashSet<string>(G.Allies),
             Men = G.Men.ToDictionary(m => m.Key, m => new Was { Status = m.Value.Status, Trust = m.Value.Trust, Will = m.Value.Will, Hurt = m.Value.Hurt, Jail = m.Value.Jail, Rank = m.Value.Rank, Merit = m.Value.Merit, Stats = m.Value.Stats.ToArray() }),
         };
@@ -46,12 +56,12 @@ namespace IndependenceWar.Core
         /// <summary>그 뒤로 실제로 바뀐 것. good이면 소득, 아니면 손실이다.</summary>
         List<(string text, bool good)> Changes(Snap a)
         {
-            var L = new List<(string text, bool good)>(); bool same = a.Faction == G.FactionId;
+            using var here = At(a.At); var L = new List<(string text, bool good)>(); bool same = a.Faction == G.FactionId;
             void Add(string t, bool good) => L.Add((t, good)); string Tail(string now) => now != "" ? $" ({now})" : "";
             foreach (var k in Counted)
             {
-                int v = Value(k) - a.Num[k]; if (v == 0 || Skipped(k) || (!same && k != "purse" && k != "rep" && k != "heat" && k != "intel" && k != "pupil")) continue;
-                Add($"{Label(k)} {Signed(Shown(k, v))}{Tail(NowOf(k))}", k == "heat" ? v < 0 : v > 0);
+                int v = Whole(k) - a.Num[k]; if (v == 0 || Skipped(k) || (!same && k != "purse" && k != "rep" && k != "heat" && k != "intel" && k != "pupil")) continue;
+                Add($"{Label(k)} {Signed(Shown(k, v))}{Tail(NowOf(k))}{Whose(a, k)}", k == "heat" ? v < 0 : v > 0);
             }
             for (int n = 0; n < 5; n++) { int v = Me.Stats[n] - a.Men[G_Hero].Stats[n]; if (v != 0) Add($"{Data.Rules.Stats[n]} {Signed(v)} ({Of("stat", Me.Stats[n])})", v > 0); }
             if (G.Tired && !a.Tired) Add("부상으로 다음 턴 행동력 -1", false);
@@ -78,8 +88,8 @@ namespace IndependenceWar.Core
                 var rel = a.Rel.Where(r => r.Key != G.FactionId && Alive(r.Key) && G.Relations.ContainsKey(r.Key)).Select(r => (name: Fac(r.Key).Short, now: G.Relations[r.Key], v: G.Relations[r.Key] - r.Value)).Where(r => r.v != 0).ToList();
                 foreach (var g in rel.GroupBy(r => r.v)) Add($"{(g.Count() > 3 ? $"단체 {g.Count()}곳" : string.Join("·", g.Select(r => r.name)))} 관계 {Signed(g.Key)}{(g.Count() == 1 ? $" ({Of("rel", g.First().now)})" : "")}", g.Key > 0);
                 foreach (var f in G.Allies.Where(f => !a.Allies.Contains(f) && Alive(f))) Add($"{Josa(Fac(f).Short, "과", "와")} 협력", true);
-                if (OurSeat != a.Seat) Add(OurSeat == "" ? "본부 상실" : $"본부 {OurSeat}", OurSeat != "" && (a.Seat == "" || !Risky(a.Seat)));
-                else if (OurSeat != "" && G.Base[OurSeat] != a.Base[OurSeat]) Add($"본부 기반 {Signed(G.Base[OurSeat] - a.Base[OurSeat])} ({Of("base", G.Base[OurSeat])})", G.Base[OurSeat] > a.Base[OurSeat]);
+                if (!Lord && OurSeat != a.Seat && OurSeat != "") Add($"단체가 머무는 곳 {OurSeat}", a.Seat == "" || !Risky(a.Seat));
+                foreach (var l in Homes().Where(l => a.Base.ContainsKey(l) && (a.Taken.Contains(l) || l == a.Seat) && G.Base[l] != a.Base[l])) Add($"{l} 기반 {Signed(G.Base[l] - a.Base[l])} ({Of("base", G.Base[l])})", G.Base[l] > a.Base[l]);
                 foreach (var l in Where)
                 {
                     bool held = G.Taken.ContainsKey(l), was = a.Taken.Contains(l);

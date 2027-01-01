@@ -106,10 +106,10 @@ namespace IndependenceWar
             var L = S.Seats().Where(l => Fits("gov", l)).ToList(); for (int i = 1; i < L.Count; i++) Line(L[i - 1], L[i], 5, new Color(.93f, .72f, .3f, .95f));
         }
 
-        /// <summary>우리 본부와 세력권의 고을에 붙이는 단체 이름</summary>
-        string OurName(string l) => lens == "" && S.Held(l) ? $" <color={Ko.Gold}>{S.Fac(G.FactionId).Short}{(S.MineAt(l) ? " 본부" : "")}</color>" : "";
+        /// <summary>우리 고을에 붙이는 단체 이름</summary>
+        string OurName(string l) => lens == "" && S.Held(l) ? $" <color={Ko.Gold}>{S.Fac(G.FactionId).Short}</color>" : "";
 
-        /// <summary>작게 볼 때 겹치는 깃발과 이름을 감춘다. 지금 있는 곳, 고른 곳, 짚어 보는 곳, 본부가 먼저다.</summary>
+        /// <summary>작게 볼 때 겹치는 깃발과 이름을 감춘다. 지금 있는 곳, 고른 곳, 짚어 보는 곳, 우리 고을이 먼저다.</summary>
         void Declutter()
         {
             if (S?.G == null) return; var shown = new List<Rect>(); var spots = new List<Vector2>(); mapSheet.EnableInClassList("far", Small);
@@ -172,7 +172,7 @@ namespace IndependenceWar
             Declutter();
 
             foreach (var old in map.Children().Where(e => e != mapSheet).ToList()) old.RemoveFromHierarchy();
-            map.Add(PlaceCard(L)); map.Add(Btn($"{Ko.Ro(G.Location)}", () => { S.Selected = G.Location; Open(false); }, "btn viewbtn"));
+            var left = El("lefts"); left.pickingMode = PickingMode.Ignore; left.Add(PlaceCard(L)); map.Add(left); left.Add(Btn($"{Ko.Ro(G.Location)}", () => { S.Selected = G.Location; Open(false); }, "btn viewbtn"));
             if (zone == "") { var bar = El("lenses"); foreach (var z in Lenses) bar.Add(Btn(z.name, () => { lens = lens == z.key ? "" : z.key; Render(); if (lens != "") Frame(app.Data.PlaceNames.Where(l => Fits(lens, l))); }, "btn sm" + (lens == z.key ? " on" : "")).Also(e => e.tooltip = z.tip));
             map.Add(bar); }
             map.Add(rule); map.Add(El("mapkeys", Btn("넓게", () => Zoom(1 / 1.4f, new Vector2(Wide, High) / 2), "btn sm"), Btn("가까이", () => Zoom(1.4f, new Vector2(Wide, High) / 2), "btn sm"), Btn(other.Value.Name, Cross, "btn sm"), zone != "" ? null : Btn("한반도", () => Frame(app.Data.PlaceNames.Where(l => S.Pl(l).Region == "국내")), "btn sm"), Btn("가장 넓게", () => Zoom(.01f, new Vector2(Wide, High) / 2), "btn sm"), Btn("내 위치", () => { S.Selected = mapAt = G.Location; Render(); zoom = Zone.FirstZoom; Center(); }, "btn sm")));
@@ -187,12 +187,12 @@ namespace IndependenceWar
             var aims = AimsAt(L).ToList(); Fact("거사 목표", string.Join(", ", aims.Select(t => t.Name)));
             return El("placecard frame", El("body", El("row", Flag(S.FlagAt(L), "big"), El("grow", Text(L, "strong").Also(e => e.style.fontSize = 28), Text(S.SideName(L), "muted"))),
                 El("row", Btn(at ? "고을로 들어간다" : "고을을 살핀다", () => Open(false), "btn go grow"), at || (!S.CanGo(L) && !S.Busy) ? null : Btn2("이동", $"행동력 {hops}{(hops > G.Ap ? ", 여러 턴" : "")}", () => Travel(L), "btn grow", G.Ap > 0 && !S.Busy && !S.InJail)).Also(e => { e.style.marginTop = 10; e.style.alignItems = Align.Stretch; }),
-                S.InOp ? OpList() : null, facts.childCount > 0 ? facts : null, Text(S.FeatureText(L), "small"), Fold("자세히", b =>
+                Scroll("", S.InOp ? OpList() : null, facts.childCount > 0 ? facts : null, Text(S.FeatureText(L), "small"), Fold("자세히", b =>
                 {
                     b.Add(Text(p.Desc, "tip")); if (p.History != "") b.Add(Text(p.History, "tip")); PlaceFacts(b, L);
                     if (jobs > 0) b.Add(Ledger("진행 중인 임무", $"{jobs}개"));
                     var w = El("wrap"); foreach (var i in folk.Take(12)) w.Add(Tile("pick", () => OpenPerson(i), "select", Face(i)).Also(x => x.tooltip = S.Name(i))); b.Add(w);
-                }, "mapinfo")));
+                }, "mapinfo"))));
         }
     }
 }

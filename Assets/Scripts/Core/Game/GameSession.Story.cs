@@ -15,7 +15,7 @@ namespace IndependenceWar.Core
         async Task Story(StoryEvent st, int n)
         {
             if (st.Fall > 1) Shift(st.Fall);
-            if (st.Fall == 1 && !Risky("신한촌") && !(G.FactionId == "me" && OurSeat == "신한촌"))
+            if (st.Fall == 1 && !Risky("신한촌") && !(Lord && Freed("신한촌")))
             {
                 bool there = G.Location == "신한촌"; AddBase("신한촌", -20); foreach (var f in OrgsAt("신한촌")) G.Guards[f] = Math.Max(3, GuardsOf(f) / 2); // 큰 피해를 입지만 고을과 단체는 남는다
                 Note("<b>신한촌이 일본군에게 짓밟혔다. 많은 동포가 목숨을 잃었다.</b>", "bad"); if (there) Note("불타는 신한촌에서 밤새 다친 사람을 날랐다.", "bad");
@@ -63,7 +63,7 @@ namespace IndependenceWar.Core
             Note("<b>관동군이 만주를 침략했다.</b> 물러서지 않은 중국군이 손을 내민다.", "bad");
         }
 
-        /// <summary>단체가 처음 본부를 두었던 고을로 돌아간다.</summary>
+        /// <summary>단체가 처음 머물던 고을로 돌아간다.</summary>
         void GoHome(string f) { bool here = f == G.FactionId && Bound == "" && G.Location == SeatOf(f); var to = HomeOf(f); Carry(f, to); G.Guards[f] = Math.Max(9, GuardsOf(f)); if (here) Go(to); }
 
         BattleDef HistoricBattle(string id, bool optional) { var d = Data.War.Battles[id].Clone(); d.Id = id; d.Story = true; d.Optional = optional; d.Wide = true; return d; }
@@ -71,7 +71,7 @@ namespace IndependenceWar.Core
         /// <summary>역사 전투를 치르고 있던 곳으로 돌아온다. 물러나면 false</summary>
         async Task<bool> War(StoryEvent st, bool optional)
         {
-            string home = G.Location, id = st.Battle; Go(Site[id]);
+            string home = G.Location, id = st.Battle; using var from = At(home); Go(Site[id]); // 떠나온 고을의 부대와 정보로 싸운다
             var r = await Fight(HistoricBattle(id, optional)); if (r == null) { Go(home); return false; }
             G.History[id] = r.Win ? "win" : "lose";
             if (!string.IsNullOrEmpty(st.Next) && r.Win && !G.Over)

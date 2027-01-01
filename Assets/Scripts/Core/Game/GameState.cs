@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Newtonsoft.Json;
 
@@ -14,6 +15,36 @@ namespace IndependenceWar.Core
         int Horses { get; set; }
         int Mg { get; set; }
         int Morale { get; set; }
+    }
+
+    /// <summary>한 고을에 쌓아 둔 것</summary>
+    public sealed class Store : IResources
+    {
+        [JsonProperty("funds")] public int Funds { get; set; }
+        [JsonProperty("members")] public int Members { get; set; }
+        [JsonProperty("morale")] public int Morale { get; set; } = 65;
+        [JsonProperty("arms")] public int Arms { get; set; } = 1;
+        [JsonProperty("drill")] public int Drill { get; set; }
+        [JsonProperty("horses")] public int Horses { get; set; }
+        [JsonProperty("mg")] public int Mg { get; set; }
+        /// <summary>그 고을에서 얻은 정보와 그곳에서 길러 낸 제자. 옮길 수 없고, 단체를 떠나도 남는다.</summary>
+        [JsonProperty("intel")] public int Intel;
+        [JsonProperty("pupils")] public int Pupils;
+        /// <summary>단체의 것이 남아 있는가</summary>
+        [JsonIgnore] public bool Stocked => Funds > 0 || Members > 0 || Horses > 0 || Mg > 0 || Arms > 1 || Drill > 0;
+        public void Rest() { Morale = 65; Arms = 1; Drill = 0; }
+        /// <summary>단체의 것을 비운다.</summary>
+        public void Empty() { Funds = Members = Horses = Mg = 0; Rest(); }
+        public int Get(string k) => k == "funds" ? Funds : k == "members" ? Members : k == "horse" ? Horses : Mg;
+    }
+
+    /// <summary>고을 사이를 오가는 짐</summary>
+    public sealed class Convoy
+    {
+        [JsonProperty("from")] public string From;
+        [JsonProperty("to")] public string To;
+        [JsonProperty("left")] public int Left;
+        [JsonProperty("load")] public Store Load = new Store();
     }
 
     public sealed class HeroSetup
@@ -94,6 +125,8 @@ namespace IndependenceWar.Core
         [JsonProperty("arg")] public string Arg = "";
         [JsonProperty("inv")] public int Stake;
         [JsonProperty("left")] public int Left;
+        /// <summary>떠난 고을. 특수임무는 그곳에서 모은 정보를 쓴다.</summary>
+        [JsonProperty("from")] public string From = "";
         /// <summary>파견할 때 치른 비용</summary>
         [JsonProperty("cost")] public int Cost;
     }
@@ -122,6 +155,13 @@ namespace IndependenceWar.Core
         [JsonProperty("mer")] public int Merit;
         [JsonProperty("got")] public int Got;
         [JsonProperty("fid")] public string Faction;
+    }
+
+    /// <summary>책임자가 없는 고을에 사람을 앉히는 임무</summary>
+    public sealed class Errand
+    {
+        [JsonProperty("at")] public string Location;
+        [JsonProperty("until")] public int Until;
     }
 
     public sealed class MissionSlot
@@ -157,9 +197,9 @@ namespace IndependenceWar.Core
     }
 
     /// <summary>저장되는 모든 것</summary>
-    public sealed class GameState : IResources
+    public sealed class GameState
     {
-        public const int CurrentVersion = 15;
+        public const int CurrentVersion = 17;
 
         [JsonProperty("v")] public int Version = CurrentVersion;
         [JsonProperty("custom")] public HeroSetup Custom;
@@ -170,17 +210,38 @@ namespace IndependenceWar.Core
         [JsonProperty("diff")] public string Difficulty;
         [JsonProperty("turn")] public int Turn = 1;
         [JsonProperty("ap")] public int Ap;
-        [JsonProperty("funds")] public int Funds { get; set; }
-        [JsonProperty("members")] public int Members { get; set; }
-        [JsonProperty("morale")] public int Morale { get; set; } = 65;
-        [JsonProperty("arms")] public int Arms { get; set; } = 1;
-        [JsonProperty("drill")] public int Drill { get; set; }
-        [JsonProperty("horses")] public int Horses { get; set; }
+        /// <summary>고을마다 쌓아 둔 자원. 세력권이 생기기 전에 지니고 다니는 것은 빈 글자에 있다.</summary>
+        [JsonProperty("stores")] public Dictionary<string, Store> Stores = new Dictionary<string, Store>();
+        [JsonProperty("convoys")] public List<Convoy> Convoys = new List<Convoy>();
+        /// <summary>지금 셈하는 고을. 비어 있으면 주인공이 있는 고을</summary>
+        [JsonIgnore] public string At;
+        /// <summary>지금 셈할 창고를 알려 준다. true면 단체의 것, false면 그 고을의 정보와 제자</summary>
+        [JsonIgnore] public Func<bool, string> Route = org => "";
+        public Store StoreAt(string key) { if (!Stores.TryGetValue(key, out var x)) Stores[key] = x = new Store(); return x; }
+        Store Ours => StoreAt(Route(true));
+        Store Local => StoreAt(Route(false));
+        [JsonIgnore] public int Funds { get => Ours.Funds; set => Ours.Funds = value; }
+        [JsonIgnore] public int Members { get => Ours.Members; set => Ours.Members = value; }
+        [JsonIgnore] public int Morale { get => Ours.Morale; set => Ours.Morale = value; }
+        [JsonIgnore] public int Arms { get => Ours.Arms; set => Ours.Arms = value; }
+        [JsonIgnore] public int Drill { get => Ours.Drill; set => Ours.Drill = value; }
+        [JsonIgnore] public int Horses { get => Ours.Horses; set => Ours.Horses = value; }
+        [JsonIgnore] public int Mg { get => Ours.Mg; set => Ours.Mg = value; }
+        [JsonIgnore] public int Intel { get => Local.Intel; set => Local.Intel = value; }
+        [JsonIgnore] public int Pupils { get => Local.Pupils; set => Local.Pupils = value; }
+        /// <summary>자원을 하나로 모아 두던 16판 이전의 저장. 불러올 때 창고로 옮긴다.</summary>
+        [JsonProperty("funds", NullValueHandling = NullValueHandling.Ignore)] public int? OldFunds;
+        [JsonProperty("members", NullValueHandling = NullValueHandling.Ignore)] public int? OldMembers;
+        [JsonProperty("morale", NullValueHandling = NullValueHandling.Ignore)] public int? OldMorale;
+        [JsonProperty("arms", NullValueHandling = NullValueHandling.Ignore)] public int? OldArms;
+        [JsonProperty("drill", NullValueHandling = NullValueHandling.Ignore)] public int? OldDrill;
+        [JsonProperty("horses", NullValueHandling = NullValueHandling.Ignore)] public int? OldHorses;
+        [JsonProperty("mg", NullValueHandling = NullValueHandling.Ignore)] public int? OldMg;
+        [JsonProperty("intel", NullValueHandling = NullValueHandling.Ignore)] public int? OldIntel;
+        [JsonProperty("pupils", NullValueHandling = NullValueHandling.Ignore)] public int? OldPupils;
         [JsonProperty("bomb")] public int OldBomb;
-        [JsonProperty("mg")] public int Mg { get; set; }
         [JsonProperty("rep")] public int Rep;
         [JsonProperty("heat")] public int Heat = 8;
-        [JsonProperty("intel")] public int Intel;
         [JsonProperty("purse")] public int Purse = 20;
         [JsonProperty("loc")] public string Location;
         [JsonProperty("rel")] public Dictionary<string, int> Relations = new Dictionary<string, int>();
@@ -198,14 +259,10 @@ namespace IndependenceWar.Core
         [JsonProperty("own")] public Dictionary<string, string> Owner = new Dictionary<string, string>();
         [JsonProperty("gar")] public Dictionary<string, int> Garrison = new Dictionary<string, int>();
         [JsonProperty("base")] public Dictionary<string, int> Base = new Dictionary<string, int>();
-        /// <summary>단체마다 본부가 있는 고을. 군벌과 일본군은 Owner에 있다</summary>
+        /// <summary>단체마다 대표가 머무는 고을. 우리가 이끄는 단체는 여기에 없고 Taken의 고을을 쓴다. 군벌과 일본군은 Owner에 있다</summary>
         [JsonProperty("hq")] public Dictionary<string, string> Hq = new Dictionary<string, string>();
-        /// <summary>단체마다 본부를 지키는 병력</summary>
+        /// <summary>단체마다 그곳을 지키는 병력</summary>
         [JsonProperty("guards")] public Dictionary<string, int> Guards = new Dictionary<string, int>();
-        /// <summary>우리 본부를 마지막으로 옮긴 턴</summary>
-        [JsonProperty("moved")] public int Moved;
-        /// <summary>강연과 유학으로 길러 낸 제자</summary>
-        [JsonProperty("pupils")] public int Pupils;
         /// <summary>나라마다 우리를 돕는 유력자</summary>
         [JsonProperty("patrons")] public Dictionary<string, int> Patrons = new Dictionary<string, int>();
         /// <summary>한 번 하면 쉬어야 하는 일을 다시 할 수 있는 턴</summary>
@@ -238,6 +295,10 @@ namespace IndependenceWar.Core
         [JsonProperty("fallen")] public List<string> Fallen = new List<string>();
         /// <summary>일본군을 몰아내고 지키는 고을과 되찾은 턴</summary>
         [JsonProperty("taken")] public Dictionary<string, int> Taken = new Dictionary<string, int>();
+        /// <summary>책임자 임명 임무. 없으면 null</summary>
+        [JsonProperty("errand")] public Errand Errand;
+        /// <summary>책임자 임명 임무가 다시 생길 수 있는 턴</summary>
+        [JsonProperty("errandRest")] public int ErrandRest;
         /// <summary>연합국 지지도(%). 아직 움직이지 않은 나라는 들어 있지 않다.</summary>
         [JsonProperty("support")] public Dictionary<string, int> Support = new Dictionary<string, int>();
         /// <summary>이룬 의거</summary>
@@ -262,7 +323,7 @@ namespace IndependenceWar.Core
         [JsonProperty("ending")] public string Ending = "";
         /// <summary>개편으로 이름을 바꾼 단체. 값은 reforms.json의 "턴.선택지.차례"</summary>
         [JsonProperty("renamed")] public Dictionary<string, string> Renamed = new Dictionary<string, string>();
-        /// <summary>임시정부가 때에 따라 옮겨 가는 도시. 지금의 본부는 Hq에 있다</summary>
+        /// <summary>임시정부가 때에 따라 옮겨 가는 도시. 지금 머무는 곳은 Hq에 있다</summary>
         [JsonProperty("seat")] public string Seat = "상하이";
         /// <summary>개인으로 활동하며 겪은 작은 일</summary>
         [JsonProperty("seenLone")] public List<int> SeenLone = new List<int>();

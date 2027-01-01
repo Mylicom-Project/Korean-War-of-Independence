@@ -45,8 +45,8 @@ namespace IndependenceWar
                     if (ours)
                     {
                         void Mode(string k) { mode = mode == k ? "" : k; Draw(); }
-                        if (s.OurSeat != "") A("본부 책임자로", "본부 기반 성장", s.Free(who), () => Mode("chief"), mode == "chief");
-                        if (G.Businesses.Count > 0) A("사업 책임자로", "수입 증가", s.Free(who), () => Mode("biz"), mode == "biz");
+                        if (s.OurSeat != "") A("고을 책임자로", $"{s.OurSeat} 기반 성장", s.Idle(who), () => Mode("chief"), mode == "chief");
+                        if (G.Businesses.Count > 0) A("사업 책임자로", "수입 증가", s.Idle(who), () => Mode("biz"), mode == "biz");
                         A("다른 고을로", "한두 턴", s.Idle(who), () => Mode("send"), mode == "send");
                         if (m.Rank < 3) A("진급", s.CanRank(who) ? Ko.Up("신뢰 +12") + Ko.Dn("군자금 -10") : $"공적 {app.Data.Rules.Ranks[m.Rank + 1].Merit} 필요", s.CanRank(who) && G.Funds >= 10, () => { s.Promote(who); Draw(); });
                         if (m.Post != "") A("직책을 거둔다", "대기 상태로", true, () => { s.Dismiss(who); Draw(); });
@@ -59,7 +59,7 @@ namespace IndependenceWar
                 {
                     var pick = El("chips");
                     if (mode == "biz") foreach (var z in G.Businesses) pick.Add(Btn($"{z.Location} {app.Data.Economy.Business[z.Kind].Name}{(z.Manager != "" ? $" ({s.Name(z.Manager)})" : "")}", () => { s.AssignManager(who, z); mode = ""; Draw(); }, "btn sm"));
-                    else foreach (var l in mode == "chief" ? s.Cities(G.FactionId) : app.Data.PlaceNames.Where(l => l != m.Location).ToList())
+                    else foreach (var l in mode == "chief" ? s.Homes() : app.Data.PlaceNames.Where(l => l != m.Location).ToList())
                         pick.Add(Btn(l + (mode == "chief" && G.Chiefs.TryGetValue(l, out var c) ? $" ({s.Name(c)})" : ""), () => { if (mode == "chief") s.AssignChief(who, l); else s.Send(who, l); mode = ""; Draw(); }, "btn sm"));
                     right.Add(Text("어디로", "h3")); right.Add(pick);
                 }
@@ -72,7 +72,7 @@ namespace IndependenceWar
                 right.Add(Fold("살아온 길", x =>
                 {
                     x.Add(Text($"“{app.Data.Intro(who)}”", "quote"));
-                    if (d.Real) x.Add(Text("지어낸 인물. 실제 단체를 이끈 사람과 관계가 없다.", "small muted"));
+                    if (d.Real) x.Add(Text("지어낸 인물이다.", "small muted"));
                     x.Add(Ledger("지금", self ? $"{G.Location}에 있다" : ours || m.Hurt > 0 || m.Jail > 0 ? s.Doing(who) : $"{m.Location}에 있다"));
                     if (!self) x.Add(Ledger("중시", m.Known ? app.Data.Rules.Prefs[d.Pref] : "아직 모른다"));
                     if (ours) x.Add(Ledger("공적", $"{app.Data.Rules.Ranks[m.Rank].Name}, {m.Merit}"));
@@ -114,7 +114,7 @@ namespace IndependenceWar
         public static Task ChooseChief(GameApp app, string loc, Action done)
         {
             var s = app.Game; s.G.Chiefs.TryGetValue(loc, out var now);
-            return Choose(app, $"{loc} 본부 책임자", "본부의 기반을 키운다. 행정력이 높을수록 빨리 자란다.", now, 3, i => s.AssignChief(i, loc), done);
+            return Choose(app, $"{loc} 책임자", "고을의 기반을 키운다. 행정력이 높을수록 빨리 자란다.", now, 3, i => s.AssignChief(i, loc), done);
         }
 
         public static Task ChooseManager(GameApp app, Business z, Action done)
@@ -126,8 +126,8 @@ namespace IndependenceWar
         static async Task Choose(GameApp app, string title, string text, string now, int stat, Action<string> assign, Action done)
         {
             var s = app.Game; if (s.Busy || app.Dialogs.IsOpen) return;
-            var L = s.Heads(now).OrderByDescending(i => s.Man(i).Stats[stat]).Take(8).ToList();
-            var r = new ModalRequest { Title = title, Text = L.Count > 0 ? text : text + "\n지금 맡길 수 있는 사람이 없다.", Style = "picks" };
+            var L = s.Heads().OrderByDescending(i => s.Man(i).Stats[stat]).Take(8).ToList();
+            var r = new ModalRequest { Title = title, Text = L.Count > 0 ? text : text + "\n지금 맡길 수 있는 사람이 없다. 이미 자리를 맡은 동지는 그 자리를 비워야 고를 수 있다.", Style = "picks" };
             foreach (var i in L) r.Choices.Add(new Choice(s.Name(i), $"{app.Data.Rules.Stats[stat]} {s.Man(i).Stats[stat]}. {string.Join("·", s.Def(i).Traits)}. {s.Doing(i)}", false, i));
             bool vacate = !string.IsNullOrEmpty(now); if (vacate) r.Choices.Add(new Choice("자리를 비운다", style: Choice.Side));
             r.Choices.Add(Choice.Close("그만둔다"));

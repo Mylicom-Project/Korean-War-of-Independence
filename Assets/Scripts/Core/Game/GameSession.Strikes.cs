@@ -42,8 +42,8 @@ namespace IndependenceWar.Core
         public int StrikeChance(string id)
         {
             var t = Finale.Targets[id]; var s = Me.Stats; double v = t.Kind == "kill" ? s[1] * .6 + s[2] * .4 : s[2] * .6 + s[1] * .4;
-            double help = (InOp && G.Op == id && G.Plot.Arm > 1 ? 6 : 0) + (InOp && G.Op == id && Mate != "" ? MateHelp(Mate, t.Kind) : 0) + (G.Talent == "arm" ? 5 : 0) + (TrustOf("wonbong") >= 60 ? 6 : 0) + (t.Kind == "blast" && TrustOf("gyeongsin") >= 60 ? 6 : 0); // 의열단과 결사대의 도움
-            return Round(Clamp(44 + (v - t.Guard) * 1.1 + PrepOf(id) * 10 + Math.Min(6, G.Intel) * 2 + help - G.Heat * .15, 5.0, 93.0));
+            double help = (InOp && G.Op == id && G.Plot.Arm > 1 ? 6 : 0) + (InOp && G.Op == id && Mate != "" ? MateHelp(Mate, t.Kind) : 0) + (G.Talent == "arm" ? 5 : 0) + (TrustOf("wonbong") >= 60 ? 6 : 0) + (t.Kind == "blast" && TrustOf("gyeongsin") >= 60 ? 6 : 0); // 폭탄과 화약을 아는 동지의 도움
+            return Round(Clamp(44 + (v - t.Guard) * 1.1 + PrepOf(id) * 10 + Math.Min(6, IntelAt(t.Location)) * 2 + help - G.Heat * .15, 5.0, 93.0));
         }
 
         public int EscapeChance(string id, bool done)
@@ -58,13 +58,13 @@ namespace IndependenceWar.Core
             const int page = 7; int from = 0;
             while (true)
             {
-                var ask = new ModalRequest { Style = "picks", Title = title, Date = $"{G.Location}, 특수작전", Text = text };
+                var ask = new ModalRequest { Style = "picks", Title = title, Date = $"{G.Location}, {(title.StartsWith("특수임무") ? "특수임무" : "특수작전")}", Text = text };
                 var part = cities.Skip(from).Take(page).ToList(); foreach (var l in part) { var T = TargetsAt(l).Where(open).ToList(); ask.Choices.Add(new Choice(l, T.All(poor) ? "단체의 군자금이 모자란다" : $"거리 {Hops(G.Location, l)}. {string.Join(", ", T.Select(i => Finale.Targets[i].Name))}", T.All(poor))); }
                 bool more = cities.Count > page; if (more) ask.Choices.Add(new Choice(from + page < cities.Count ? "더 먼 고을을 본다" : "가까운 고을부터 다시 본다", $"목표가 있는 고을 {cities.Count}곳 가운데 {from + 1}~{from + part.Count}번째", style: Choice.Side));
                 ask.Choices.Add(Choice.Close("그만둔다"));
                 int n = await View.Ask(ask); if (more && n == part.Count) { from = from + page < cities.Count ? from + page : 0; continue; }
                 if (n >= part.Count) return "";
-                var L = TargetsAt(part[n]).Where(open).ToList(); var req = new ModalRequest { Title = "무엇을 노릴 것인가", Date = $"{part[n]}, 특수작전", Art = "night", Text = "경비가 두터울수록 알아낼 것도, 들 돈도 많다." };
+                var L = TargetsAt(part[n]).Where(open).ToList(); var req = new ModalRequest { Title = "무엇을 노릴 것인가", Date = $"{part[n]}, {(title.StartsWith("특수임무") ? "특수임무" : "특수작전")}", Art = "night", Text = "경비가 두터울수록 알아낼 것도, 들 돈도 많다." };
                 foreach (var i in L) { var t = Finale.Targets[i]; req.Choices.Add(new Choice($"{t.Name} {StrikeName(t.Kind)}", poor(i) ? "단체의 군자금이 모자란다" : note(i), poor(i))); }
                 req.Choices.Add(new Choice("다른 고을을 본다", style: Choice.Prev)); req.Choices.Add(Choice.Close("그만둔다"));
                 int c = await View.Ask(req); if (c < L.Count) return L[c]; if (c > L.Count) return "";
@@ -124,7 +124,7 @@ namespace IndependenceWar.Core
         /// <summary>소속 단체의 가장 가까운 고을로 돌아간다. 무소속이거나 단체에 고을이 없으면 가까운 안전한 고을로 간다.</summary>
         void GoBack()
         {
-            var ours = HasFaction ? Cities(G.FactionId).Concat(Lands()).ToList() : new List<string>(); if (ours.Count == 0) ours = Where.Where(l => !Risky(l)).ToList();
+            var ours = HasFaction ? Homes() : new List<string>(); if (ours.Count == 0) ours = Where.Where(l => !Risky(l)).ToList();
             var to = ours.OrderBy(l => Hops(l, G.Location)).FirstOrDefault(); if (to != null) Go(to); G.Cover = 0;
         }
 
@@ -150,7 +150,7 @@ namespace IndependenceWar.Core
         /// <summary>특수작전이나 옥살이 중에 찾아온 역사 사건. 고를 것 없이 소식만 듣는다. 조직의 일은 지도부가 정한다.</summary>
         async Task HearStory(StoryEvent st)
         {
-            if (!string.IsNullOrEmpty(st.Battle)) { await FromAfar(st.Battle, HasFaction && G.Members >= 4 && Data.Groups.Called[st.Battle].Contains(G.FactionId)); return; }
+            if (!string.IsNullOrEmpty(st.Battle)) { await FromAfar(st.Battle, HasFaction && Troops >= 4 && Data.Groups.Called[st.Battle].Contains(G.FactionId)); return; }
             var did = ""; Block sum = null;
             if (HasFaction)
             {

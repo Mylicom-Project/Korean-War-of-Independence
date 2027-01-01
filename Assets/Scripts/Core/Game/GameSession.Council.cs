@@ -81,7 +81,7 @@ namespace IndependenceWar.Core
             var f = Fac(G.FactionId); G.Asked = true;
             int c = await View.Ask(new ModalRequest { Title = "모두를 맡아 주게", Date = $"회의, {f.Name}", Art = "meeting", Text = $"{Name(f.Leader)} {Josa(f.Title, "이", "가")} 부대의 모든 지휘권을 당신에게 맡기겠다고 한다. 이제부터 사람을 앉히고 보내는 일, 싸울 곳을 정하는 일이 모두 당신의 몫이다.", Choices = { new Choice("총사령을 맡는다", Up("단체 전체를 지휘한다")), new Choice("지금의 자리에서 돕겠다고 한다", Up("공적 +40")) } });
             if (c != 0) { Apply(new Effects { ["merit"] = 40 }); return false; }
-            Stow(); G.Mode = "lord"; G.Crowned = true; G.Funds += G.Purse; G.Purse = 0; foreach (var i in Mine()) Trust(i, 8);
+            Stow(); G.Mode = "lord"; Plant(); G.Crowned = true; G.Funds += G.Purse; G.Purse = 0; foreach (var i in Mine()) Trust(i, 8);
             G.Duty = null; Note("<b>총사령에 올라 단체를 이끌게 되었다.</b>", "event"); await SetPolicy();
             return true;
         }
@@ -103,9 +103,9 @@ namespace IndependenceWar.Core
             switch (k)
             {
                 case "drill": return G.Drill < 6 && Any("drill");
-                case "win": return (IsBattle(big) && big - G.Turn < TurnsToCouncil && Data.Groups.Called[BigBattles[big]].Contains(G.FactionId)) || (G.Members >= 8 && near.Any(l => MissionAt(l)?.Wait == 0));
+                case "win": return (IsBattle(big) && big - G.Turn < TurnsToCouncil && Data.Groups.Called[BigBattles[big]].Contains(G.FactionId)) || (Troops >= 8 && near.Any(l => MissionAt(l)?.Wait == 0));
                 case "hire": return G.Men.Values.Any(m => (m.Status == Status.Hidden || m.Status == Status.Found) && near.Contains(m.Location));
-                case "strike": return OurSeat != "" && Hops(G.Location, OurSeat) <= 3 && G.Funds >= 80 && OpCities().Count > 0;
+                case "strike": return OurSeat != "" && Hops(G.Location, OurSeat) <= 3 && FundsAt(OurSeat) >= 80 && OpCities().Count > 0;
                 case "dip": return Where.Any(l => Hops(G.Location, l) <= 3 && TalkTo(l) != "" && Rel(TalkTo(l)) < 90);
                 default: return Any(DutyCommands[k]);
             }

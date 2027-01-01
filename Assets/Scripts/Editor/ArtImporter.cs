@@ -10,10 +10,10 @@ namespace IndependenceWar.Editor
 
         void OnPreprocessTexture()
         {
-            bool ui = assetPath.StartsWith("Assets/Resources/UI/"), battle = assetPath.StartsWith("Assets/Resources/Art/Battle/");
+            bool ui = assetPath.StartsWith("Assets/Resources/UI/"), battle = assetPath.StartsWith("Assets/Resources/Art/Battle/"), small = !ui || assetPath.Contains("/ico_"); // 여러 크기로 줄여 쓰는 그림은 줄인 판을 함께 만든다
             if (!ui && !assetPath.StartsWith("Assets/Resources/Art/")) return;
             var t = (TextureImporter)assetImporter; t.textureType = TextureImporterType.Default; t.npotScale = TextureImporterNPOTScale.None; t.wrapMode = TextureWrapMode.Clamp; t.alphaIsTransparency = assetPath.EndsWith(".png");
-            t.mipmapEnabled = !ui; t.filterMode = ui ? FilterMode.Bilinear : FilterMode.Trilinear; t.maxTextureSize = battle ? 4096 : 2048; t.textureCompression = ui || battle ? TextureImporterCompression.Uncompressed : TextureImporterCompression.CompressedHQ;
+            t.mipmapEnabled = small; t.filterMode = small ? FilterMode.Trilinear : FilterMode.Bilinear; t.maxTextureSize = battle ? 4096 : 2048; t.textureCompression = ui || battle ? TextureImporterCompression.Uncompressed : TextureImporterCompression.CompressedHQ;
         }
 
         void OnPreprocessAudio()

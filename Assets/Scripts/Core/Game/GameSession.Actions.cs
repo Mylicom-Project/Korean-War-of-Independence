@@ -27,8 +27,8 @@ namespace IndependenceWar.Core
             ["propose"] = 1, ["talk"] = 1, ["feast"] = 1, ["scout"] = 1, ["spread"] = 1,
             ["op"] = 2, ["demand"] = 2, ["sweep"] = 2, ["rifle"] = 2, ["horse"] = 2, ["us"] = 2, ["su"] = 2, ["cn"] = 2, ["abroad"] = 2, ["radio"] = 2, ["rob"] = 2,
             ["orders"] = 3, ["squad"] = 3, ["biz"] = 3, ["smuggle"] = 3, ["search"] = 3, ["mgun"] = 3, ["hide"] = 3, ["rescue"] = 3, ["bribe"] = 3, ["dip"] = 3, ["lobby"] = 3,
-            ["patrol"] = 4, ["chief"] = 4, ["overseas"] = 4, ["bond"] = 4, ["conf"] = 4,
-            ["claim"] = 5, ["annex"] = 5, ["siege"] = 5, ["unify"] = 5,
+            ["patrol"] = 4, ["haul"] = 4, ["chief"] = 4, ["overseas"] = 4, ["bond"] = 4, ["conf"] = 4,
+            ["annex"] = 5, ["siege"] = 5, ["unify"] = 5,
         };
         static readonly string[] LoneCommands = { "work", "quest", "rumor", "self", "lecture", "rally", "rest", "feast", "join", "raise", "courier", "covert", "clue", "fund", "arm", "ready", "strike" };
         /// <summary>단체에 속해야 할 수 있는 일. 나머지는 개인이 하는 일이다.</summary>
@@ -36,7 +36,7 @@ namespace IndependenceWar.Core
         /// <summary>부서마다 단체에 속해야 열리는 일</summary>
         public static readonly Dictionary<string, string[]> GroupWork = new Dictionary<string, string[]>
         {
-            ["admin"] = new[] { "duty", "propose", "orders", "squad", "search", "abroad", "claim", "annex", "patrol", "chief" },
+            ["admin"] = new[] { "duty", "propose", "orders", "squad", "search", "abroad", "annex", "patrol", "haul", "chief" },
             ["state"] = new[] { "mandate", "enlist", "drill", "scout", "op", "rifle", "horse", "mgun", "sweep", "rescue", "bribe", "siege" },
             ["money"] = new[] { "biz", "donate", "demand", "overseas", "bond", "rob", "smuggle" },
             ["foreign"] = new[] { "us", "su", "cn", "lobby", "conf", "spread", "radio", "talk", "dip", "unify" },
@@ -67,7 +67,7 @@ namespace IndependenceWar.Core
         public static readonly string[] SpotKeys = Ministries.Concat(new[] { "home", "post" }).ToArray();
         public static readonly Dictionary<string, (string name, string brief, string desc)> Spots = new Dictionary<string, (string, string, string)>
         {
-            ["admin"] = ("내무", "인사·교육·본부", "맡은 임무를 확인하고, 동지를 찾아 파견하고, 사람을 가르치고, 본부를 돌본다."),
+            ["admin"] = ("내무", "인사·교육·고을", "맡은 임무를 확인하고, 동지를 찾아 파견하고, 사람을 가르치고, 고을을 돌본다."),
             ["state"] = ("군무", "모집·작전·무기", "대원을 모집하고 부대를 키워 싸우고, 특수작전과 정보를 다룬다. 경계도도 이곳에서 낮춘다."),
             ["money"] = ("재무", "모금·사업·거래", "사업과 모금으로 군자금이나 소지금을 마련한다. 크게 벌수록 위험하다."),
             ["foreign"] = ("외무", "단체·연합국·여론", "다른 단체와 이웃 세력, 연합국을 상대하고 뜻을 널리 알린다."),
@@ -90,7 +90,7 @@ namespace IndependenceWar.Core
         public List<(string head, List<string> keys)> OpenMenu(string spot, string loc) => Menu(spot, loc).Select(g => (g.head, keys: g.keys.Where(k => k != "biz" && !(spot == "foreign" && HasFaction && (k == "talk" || k == "dip" || k == "unify")) && Usable(k, loc)).ToList())).Where(g => g.keys.Count > 0).ToList();
         /// <summary>사업 창에서 할 일이나 볼 것이 있는가</summary>
         public bool ShopOpen(string loc) => Bound == "" && May("biz") && (G.Businesses.Count > 0 || CanOpenShop(loc));
-        public bool CanOpenShop(string loc) => BusinessAt(loc) == null && G.Funds >= BusinessCost(Pl(loc).Trade);
+        public bool CanOpenShop(string loc) => BusinessAt(loc) == null && FundsAt(loc) >= BusinessCost(Pl(loc).Trade);
         /// <summary>지금 할 수 있는 일이 하나라도 있는 교섭 상대</summary>
         public List<string> OpenPartners(string loc) => Bound != "" || loc != G.Location ? new List<string>() : Partners().Where(f => Deals(f).Any(d => d.No == "")).ToList();
         /// <summary>부서에 지금 고를 것이 있는가. 없으면 부서의 단추도 숨긴다.</summary>
@@ -111,8 +111,8 @@ namespace IndependenceWar.Core
                 if (Where.Where(l => l != loc && Hops(loc, l) > 0 && WhyNot(k, l, true) == "").OrderBy(l => Hops(loc, l)).FirstOrDefault() is string near) a.Add((Data.Tasks[k].Name, near));
             return a;
         }
-        /// <summary>본부나 사업의 책임자로 앉힐 수 있는 사람</summary>
-        public List<string> Heads(string now = "") => Mine().Where(i => Free(i) && i != now && (i != Leader || Lord) && Heed(i)).ToList();
+        /// <summary>고을이나 사업의 책임자로 앉힐 수 있는 사람. 이미 어느 자리든 맡은 사람은 빠진다.</summary>
+        public List<string> Heads() => Mine().Where(i => Idle(i) && (i != Leader || Lord) && Heed(i)).ToList();
 
         /// <summary>부서의 명령을 갈래마다 묶은 차림. 빈 갈래는 빠진다.</summary>
         public List<(string head, List<string> keys)> Menu(string spot, string loc)
@@ -127,7 +127,7 @@ namespace IndependenceWar.Core
                     Group("임무", (!L && fid, "duty"), (!L && fid && at && Me.Rank < 5, "propose"), (true, "orders"), (fid && !InOp, "squad"));
                     Group("인사", (true, "search"), (true, "feast"));
                     Group("교육", (true, "self"), (true, "lecture"), (true, "abroad"));
-                    Group("본부", (fid && !at, "claim"), (at, "patrol"), (at, "chief"));
+                    Group("고을", (Held(loc), "patrol"), (Held(loc), "chief"), (fid, "haul"));
                     Group("소속", (korean && !L, "join"), (!fid, "raise"), (!L && fid, "quit")); break;
                 case "state":
                     Group("특수작전", (!L && fid && !InOp, "mandate"), (!L && !InOp, "covert"), (op, "clue"), (op, "arm"), (op, "rest"), (op, "ready"), (op, "strike"));
@@ -154,7 +154,7 @@ namespace IndependenceWar.Core
         public string PlaceHead(string l)
         {
             if (G.Chiefs.TryGetValue(l, out var c)) return Name(c);
-            if (MineAt(l)) return Lord ? "없음" : Name(Leader);
+            if (Held(l)) return !Lord && MineAt(l) ? Name(Leader) : "없음";
             var o = OrgsAt(l); return o.Count > 0 ? Name(Fac(o[0]).Leader) : Own(l) != "" ? "수비대장" : "없음";
         }
 
@@ -177,6 +177,8 @@ namespace IndependenceWar.Core
         public List<string> Pals() => G.Men.Where(m => (m.Value.Status == Status.Npc || m.Value.Status == Status.Found) && m.Value.Trust >= FoundTrust && m.Value.Jail == 0 && (m.Value.Faction == "" || (Data.Factions[m.Value.Faction].Side == "K" && Fac(m.Value.Faction).Leader != m.Key))).OrderByDescending(m => m.Value.Trust).Select(m => m.Key).ToList();
         /// <summary>함께할 사람을 고르는 창에 적는 한 줄</summary>
         public string PalNote(string i) { var m = Man(i); return $"{m.Location}, 친밀도 {Of("trust", m.Trust)}. {(m.Faction == "" ? "무소속" : $"{Fac(m.Faction).Short}에서 나온다. 그 단체와의 관계 -{PoachCost}")}"; }
+        /// <summary>이곳에서 쓸 수 있는 대원이 모자랄 때의 안내</summary>
+        string Short(int n) => $"이곳에서 쓸 수 있는 대원 {n * 10}명이 필요하다" + (Troops >= n && StoreKeys().Count > 1 ? ". 내무의 수송으로 데려올 수 있다" : "");
         int FeastCost() { int n = Math.Min(6, Folk(G.Location).Count(Here)); return Lord ? 8 + n * 4 : 6 + n * 2; }
         int SiegeUnits(string l) => Clamp(3 + Round(G.Garrison[l] / 6.0) + Diff.Foes, 4, 12);
         Effects SiegeReward(string l) => new Effects { ["rep"] = 14 + Round(G.Garrison[l] / 4.0) + (Pl(l).Thrust != "" ? 4 : 0), ["morale"] = 10, ["funds"] = 50 + G.Garrison[l] * 2, ["relAll"] = 3, ["heat"] = 24 };
@@ -187,7 +189,7 @@ namespace IndependenceWar.Core
         Dictionary<string, ActionDef> BuildActions()
         {
             string L() => G.Location;
-            string NotOurs() => MineAt(L()) ? "" : "우리 본부가 아니다";
+            string NotOurs() => Held(L()) ? "" : "우리 세력권이 아니다";
             Business Shop() => BusinessAt(L()); BusinessDef Trade() => Data.Economy.Business[Pl(L()).Trade];
             string Home() => HostAt(L());
             RichDef FirstRich() { var z = RichAt(L()); return z.Count > 0 ? Data.Economy.Rich[z[0]] : null; }
@@ -197,36 +199,36 @@ namespace IndependenceWar.Core
                 {
                     Gain = () => { var m = MissionAt(L()); return m != null && m.Wait == 0 ? Describe(m.Def.Reward) : ""; },
                     Detail = () => { var m = MissionAt(L()); return m != null && m.Wait == 0 ? $"{m.Def.Name}. 적 {m.Units}개 부대 안팎" : ""; },
-                    Blocked = () => { var m = MissionAt(L()); return !HasFaction ? "단체에 들어가야 한다" : m == null ? "이곳에는 칠 곳이 없다" : m.Wait > 0 ? $"{m.Wait}턴 뒤 새 작전" : G.Members < 4 ? "대원이 모자란다" : ""; },
+                    Blocked = () => { var m = MissionAt(L()); return !HasFaction ? "단체에 들어가야 한다" : m == null ? "이곳에는 칠 곳이 없다" : m.Wait > 0 ? $"{m.Wait}턴 뒤 새 작전" : G.Members < 4 ? Short(4) : ""; },
                 },
-                ["siege"] = new ActionDef("거점 공격", 3, 30, "육로로 이어진 일본군 거점을 쳐서 고을을 우리 세력권에 넣는다. 본부를 옮길 수도 있다")
+                ["siege"] = new ActionDef("거점 공격", 3, 30, "육로로 이어진 일본군 거점을 쳐서 고을을 우리 세력권에 넣는다")
                 {
                     Gain = () => Up("고을을 세력권에 편입") + (Raidable().Count > 0 ? Describe(SiegeReward(Raidable()[0])) : ""),
                     Detail = () => Raidable().Count > 0 ? string.Join(", ", Raidable().Select(l => $"{l} 적 약 {Defenders(l)}명")) : "육로로 칠 수 있는 일본군 거점이 없다",
-                    Blocked = () => !May("siege") ? "참모장부터 할 수 있다" : Raidable().Count == 0 ? "육로로 칠 수 있는 일본군 거점이 없다" : G.Members < 14 ? "대원 140명이 필요하다" : "",
+                    Blocked = () => !May("siege") ? "참모장부터 할 수 있다" : Raidable().Count == 0 ? "육로로 칠 수 있는 일본군 거점이 없다" : G.Members < 14 ? Short(14) : "",
                 },
                 ["raid"] = new ActionDef("친일 부호 습격", 2, 10, "부대를 이끌고 친일 부호의 재산을 되찾는다. 전투를 치른다")
                 {
                     Gain = () => { var z = FirstRich(); return z != null ? Describe(new Effects { ["funds"] = z.Wealth, ["heat"] = 16 }) : Up("군자금"); },
                     Detail = () => FirstRich() != null ? $"{FirstRich().Name} 등 {RichAt(L()).Count}곳" : "",
-                    Blocked = () => !May("raid") ? "소대장부터 할 수 있다" : RichAt(L()).Count == 0 ? "알려진 부호가 없다" : G.Members < 4 ? "대원이 모자란다" : "",
+                    Blocked = () => !May("raid") ? "소대장부터 할 수 있다" : RichAt(L()).Count == 0 ? "알려진 부호가 없다" : G.Members < 4 ? Short(4) : "",
                 },
                 ["mandate"] = new ActionDef("단체 특수작전", 1, 0, "지도부의 허락을 받아 단체의 이름으로 요인 암살이나 기관 폭파에 나선다. 단체가 자금과 정보, 함께 갈 동지를 댄다")
                 {
                     Gain = () => Up("거사 자금 전액") + Up($"정보 +{TeamClue}") + Up("동행할 동지 1명") + Up($"해내면 공적 +{TeamMerit}") + Dn("회의와 다른 일은 멈춤") + Dn("거사 자금만큼 단체 군자금"), Detail = () => "직접 나선다. 명성은 개인의 의거보다 덜 오른다",
-                    Blocked = () => !MineAt(L()) ? OurSeat == "" ? "본부가 있어야 허락받을 수 있다" : $"{OurSeat} 본부에서 허락받아야 한다" : OpCities().Count == 0 ? "지금은 노릴 곳이 없다" : OpCities().SelectMany(TargetsAt).All(i => FundNeed(Finale.Targets[i]) > G.Funds) ? "단체의 군자금이 모자란다" : "",
+                    Blocked = () => !MineAt(L()) ? OurSeat == "" ? "단체 대표를 만나야 허락받을 수 있다" : $"{OurSeat}에 머무는 단체 대표에게 허락받아야 한다" : OpCities().Count == 0 ? "지금은 노릴 곳이 없다" : OpCities().SelectMany(TargetsAt).All(i => FundNeed(Finale.Targets[i]) > G.Funds) ? "단체의 군자금이 모자란다" : "",
                 },
-                ["squad"] = new ActionDef("결사대 파견", 1, 0, "동지를 셋까지 뽑아 요인 암살이나 기관 폭파를 맡긴다. 나는 하던 일을 이어 가고, 몇 턴 뒤 결과가 온다")
+                ["squad"] = new ActionDef("특수임무 명령", 1, 0, "동지를 셋까지 뽑아 요인 암살이나 기관 폭파를 맡긴다. 나는 하던 일을 이어 가고, 몇 턴 뒤 결과가 온다")
                 {
                     Gain = () => Up("명성") + Up($"거사한 고을의 동포 지지 +{StrikeFavor}") + Describe(new Effects { ["morale"] = 6, ["supAll"] = 1 }) + Dn("자금과 노자"), Detail = () => $"손이 빈 동지 {Crew().Count(Idle)}명. 붙잡히면 구해야 한다",
-                    Blocked = () => Room() < 1 ? "더 보낼 수 없다" : !Crew().Any(Idle) ? "보낼 수 있는 동지가 없다" : G.Tasks.Any(x => x.Kind == SquadTask) ? "이미 나간 결사대가 있다" : SquadTargets().Count == 0 ? "지금은 노릴 곳이 없다" : SquadTargets().All(i => SquadCost(i, 1) > G.Funds) ? "군자금이 모자란다" : "",
+                    Blocked = () => Room() < 1 ? "더 보낼 수 없다" : !Crew().Any(Idle) ? "보낼 수 있는 동지가 없다" : G.Tasks.Any(x => x.Kind == SquadTask) ? "이미 특수임무를 나간 동지가 있다" : SquadTargets().Count == 0 ? "지금은 노릴 곳이 없다" : SquadTargets().All(i => SquadCost(i, 1) > G.Funds) ? "군자금이 모자란다" : "",
                 },
                 ["talk"] = new ActionDef("단체·이웃 세력 외교", 0, 0, "상대를 골라 서신, 지원, 협정, 통합을 의논한다") { Gain = () => Up("관계 상승"), Blocked = () => Partners().Count == 0 ? "이야기할 상대가 없다" : "" },
-                ["courier"] = new ActionDef("연락원", 1, 0, "한 단체의 편지를 다른 단체의 본부까지 전한다")
+                ["courier"] = new ActionDef("연락원", 1, 0, "한 단체의 편지를 다른 단체의 대표에게 전한다")
                 {
                     Title = () => LetterTo != "" ? "편지 전달" : "편지 맡기", Gain = () => LetterTo != "" ? Up($"소지금 +{G.LetterPay}") + Up("명성") + Up("대표와 친밀도") : Up("소지금") + Up("명성") + Up("대표와 친밀도"),
                     Detail = () => LetterTo != "" ? $"받을 곳은 {SeatOf(LetterTo)}의 {Fac(LetterTo).Name}" : "",
-                    Blocked = () => LetterTo != "" ? SeatOf(LetterTo) != L() ? $"{Ro(SeatOf(LetterTo))} 가서 전해야 한다" : "" : HostAt(L()) == "" ? "단체의 본부가 있는 고을에서 맡는다" : CourierRoads().Count == 0 ? "맡길 편지가 없다" : "",
+                    Blocked = () => LetterTo != "" ? SeatOf(LetterTo) != L() ? $"{Ro(SeatOf(LetterTo))} 가서 전해야 한다" : "" : HostAt(L()) == "" ? "단체의 대표가 머무는 고을에서 맡는다" : CourierRoads().Count == 0 ? "맡길 편지가 없다" : "",
                 },
                 ["covert"] = new ActionDef("개인 의거", 1, 0, "누구의 명도 받지 않고 홀로 요인 암살이나 기관 폭파에 나선다. 거사를 치를 때까지 다른 일은 할 수 없다")
                 {
@@ -269,11 +271,16 @@ namespace IndependenceWar.Core
                     Detail = () => Shop() == null ? $"수색 위험 {(Trade().Risk < 3 ? "낮음" : "보통")}" : $"{Of("shop", Shop().Level)}단계, 수입 {BusinessIncome(Shop(), true)}",
                     Blocked = () => Shop() != null && Shop().Level >= ShopTop ? "더 키울 수 없다" : G.Funds < BizCost(L()) ? $"군자금 {BizCost(L())} 필요" : "",
                 },
-                ["patrol"] = new ActionDef("본부 정비", 1, 0, "본부를 돌며 사람들을 다독이고 살림을 살핀다")
+                ["haul"] = new ActionDef("수송", 1, 0, "한 고을에 쌓아 둔 군자금과 대원, 군마, 기관총을 다른 고을로 보낸다")
+                {
+                    Gain = () => Up("받는 고을의 자원"), Loss = () => Dn("보내는 고을의 자원"), Detail = () => "거리에 따라 1턴부터",
+                    Blocked = () => StoreKeys().Count < 2 ? "창고가 있는 고을이 둘은 되어야 한다" : HaulFrom().Count == 0 ? "보낼 것이 없다" : "",
+                },
+                ["patrol"] = new ActionDef("고을 정비", 1, 0, "고을을 돌며 사람들을 다독이고 살림을 살핀다")
                 {
                     Gain = () => (Math.Min(10, Top("base") - G.Base[L()]) is var grow && grow > 0 ? Up($"기반 +{grow}") : "") + Describe(Real(new Effects { ["morale"] = 3, ["merit"] = 3 })), Detail = () => $"지금 기반 {Of("base", G.Base[L()])}", Blocked = NotOurs,
                 },
-                ["chief"] = new ActionDef("본부 책임자", 0, 0, "본부를 맡을 동지를 앉힌다. 기반이 저절로 자라고 이곳의 임무가 쉬워진다")
+                ["chief"] = new ActionDef("고을 책임자", 0, 0, "이 고을을 맡을 동지를 앉힌다. 기반이 저절로 자라고 이곳의 임무가 쉬워진다")
                 {
                     Gain = () => Up("기반 성장") + Up("임무 성공률"), Detail = () => G.Chiefs.TryGetValue(L(), out var c) ? $"지금은 {Name(c)}" : "지금은 비어 있다",
                     Blocked = () => NotOurs() != "" ? NotOurs() : !May("gov") ? "대대장부터 할 수 있다" : !G.Chiefs.ContainsKey(L()) && Heads().Count == 0 ? "맡길 수 있는 동지가 없다" : "",
@@ -282,14 +289,9 @@ namespace IndependenceWar.Core
                 {
                     Detail = () => $"손이 빈 동지 {Crew().Count(Idle)}명", Blocked = () => !May("orders") ? "중대장부터 할 수 있다" : Room() < 1 ? "동료는 두 무리까지 보낼 수 있다" : !Crew().Any(Idle) ? "보낼 수 있는 동지가 없다" : "",
                 },
-                ["claim"] = new ActionDef("본부 이전", 2, MoveCost, "이 고을로 본부를 옮긴다. 필요하면 또 옮길 수 있다")
-                {
-                    Title = () => OurSeat == "" ? "본부 마련" : "본부 이전", Gain = () => Up($"본부 {L()}") + (OurSeat == "" ? "" : Dn("기반 20% 감소")), Detail = () => FeatureText(L()),
-                    Blocked = () => NoSeat(L()) != "" ? NoSeat(L()) : !May("siege") ? "참모장부터 할 수 있다" : MoveWait > 0 ? $"{MoveWait}턴 뒤에 다시 옮길 수 있다" : "",
-                },
                 ["annex"] = new ActionDef("세력권 편입", 1, 0, "주인 없는 이 고을을 우리 세력권에 넣는다. 지도에 단체 이름이 걸리고 동지를 파견할 수 있다")
                 {
-                    Gain = () => Up($"{L()} 세력권 편입") + (Lord && !Safe(L()) ? Up("턴마다 군자금 +3") : ""), Blocked = () => !Vacant(L()) ? "주인이 없는 고을에서만 할 수 있다" : !May("siege") ? "참모장부터 할 수 있다" : "",
+                    Gain = () => Up($"{L()} 세력권 편입") + (Lord && Yield(L()) > 0 ? Up($"턴마다 군자금 +{Yield(L())}") : ""), Blocked = () => !Vacant(L()) ? "주인이 없는 고을에서만 할 수 있다" : !May("siege") ? "참모장부터 할 수 있다" : "",
                 },
                 ["unify"] = new ActionDef("통합 제의", 2, 0, "관계가 깊은 단체에 하나가 되자고 제의한다")
                 {
@@ -304,17 +306,17 @@ namespace IndependenceWar.Core
                 },
                 ["propose"] = new ActionDef("건의", 1, 0, "다음 회의까지의 방침을 제안한다. 그 분야 임무의 성공률이 오른다")
                 {
-                    Gain = () => Describe(new Effects { ["merit"] = 14 }), Detail = () => "받아들여졌을 때 얻는다", Blocked = () => NotOurs() != "" ? NotOurs() : G.Used.Contains("propose") ? "이미 건의했다" : "",
+                    Gain = () => Describe(new Effects { ["merit"] = 14 }), Detail = () => "받아들여졌을 때 얻는다", Blocked = () => !MineAt(L()) ? "단체 대표가 머무는 고을에서 한다" : G.Used.Contains("propose") ? "이미 건의했다" : "",
                 },
                 ["join"] = new ActionDef("단체 가입", 1, 0, "이 단체의 대원이 된다. 회의마다 임무를, 턴마다 급료를 받는다")
                 {
                     Gain = () => Up("공적과 승진") + Up("급료"), Detail = () => Home() != "" ? $"{Fac(Home()).Name}에 들어간다" : "독립군 단체에 들어간다",
-                    Blocked = () => Home() == "" ? "이곳에는 단체의 본부가 없다" : G.LeftFactions.ContainsKey(Home()) ? "한 번 떠난 단체는 다시 받아 주지 않는다" : "",
+                    Blocked = () => Home() == "" ? "이곳에는 머무는 단체가 없다" : G.LeftFactions.ContainsKey(Home()) ? "한 번 떠난 단체는 다시 받아 주지 않는다" : "",
                 },
                 ["quit"] = new ActionDef("단체 탈퇴", 1, 0, "단체를 떠나 무소속으로 돌아간다. 신분이 두 단계 내려간다"),
-                ["raise"] = new ActionDef("단체 설립", 3, 0, "뜻이 맞는 사람들을 골라 새 단체를 세운다. 병력과 본부는 그 뒤에 스스로 마련한다")
+                ["raise"] = new ActionDef("단체 설립", 3, 0, "뜻이 맞는 사람들을 골라 새 단체를 세운다. 병력과 세력권은 그 뒤에 스스로 마련한다")
                 {
-                    Gain = () => Up("내 단체") + Dn("병력 0명, 본부 없음") + Dn("소지금을 군자금으로"), Detail = () => $"소지금 {FoundPurse}, 친밀도 {FoundTrust} 이상인 사람 {FoundPeople}명부터. 지금 {Pals().Count}명, 어디에 있든 부를 수 있다",
+                    Gain = () => Up("내 단체") + Dn("병력 0명, 세력권 없음") + Dn("소지금을 군자금으로"), Detail = () => $"소지금 {FoundPurse}, 친밀도 {FoundTrust} 이상인 사람 {FoundPeople}명부터. 지금 {Pals().Count}명, 어디에 있든 부를 수 있다",
                     Blocked = () => Risky(L()) ? "적의 눈앞에서는 할 수 없다" : G.Purse < FoundPurse ? "소지금이 모자란다" : Pals().Count < FoundPeople ? "뜻을 함께할 동지가 모자란다" : "",
                 },
                 ["work"] = new ActionDef("품팔이", 1, 0, "부두와 장터에서 짐을 나르고 품삯을 받는다") { Gain = () => Up("소지금 +5~10") },
@@ -363,13 +365,11 @@ namespace IndependenceWar.Core
                 case "patrol":
                     Apply(new Effects { ["morale"] = 3 }); if (Lord) Apply(new Effects { ["members"] = 1 });
                     AddBase(L, 10); Apply(new Effects { ["merit"] = 3 }); if (G.Chiefs.TryGetValue(L, out var c)) Trust(c, 4);
-                    Done(s, $"{L} 본부를 돌보았다.", "", "본부 정비"); Fx("step"); break;
+                    Done(s, $"{Josa(L, "을", "를")} 돌보았다.", "", "고을 정비"); Fx("step"); break;
                 case "rest": Apply(new Effects { ["heat"] = -RestHeat }); TakeCover(); if (AtTarget && G.Plot.Arm > 0 && G.Plot.Hide != L) { G.Plot.Hide = L; Done(s, $"{L}의 뒷골목에 은신처를 마련했다.", "good", "은신처를 마련했다"); } else Done(s, "잠시 몸을 숨겼다.", "", "몸을 숨겼다"); Fx("paper"); break;
-                case "claim":
-                    bool first = OurSeat == ""; Apply(new Effects { ["funds"] = -MoveCost }); Carry(G.FactionId, L); G.Moved = G.Turn; if (first) { AddBase(L, 10); }
-                    Done(s, first ? $"<b>{L}에 본부를 마련했다.</b>" : $"<b>{Ro(L)} 본부를 옮겼다.</b>", "good", first ? $"{L}에 본부를 마련했다" : $"{Ro(L)} 본부를 옮겼다"); Fx("stamp"); break;
                 case "annex": G.Taken[L] = G.Turn; Done(s, $"<b>{Josa(L, "을", "를")} {Fac(G.FactionId).Short} 세력권에 넣었다.</b>", "good", "세력권에 넣었다"); Fx("stamp"); break;
                 case "biz": if (BusinessAt(L) is Business shop) GrowBusiness(shop.Id, true); else OpenBusiness(L, true); break;
+                case "haul": var plan = NewHaul(); ok = await View.Haul(plan) && Ship(plan); break;
                 case "self": ok = await Train(); break;
                 case "work":
                     int pay = 5 + R.Int(4) + Round(Me.Stats[1] / 40.0); Apply(new Effects { ["purse"] = pay });
@@ -458,7 +458,7 @@ namespace IndependenceWar.Core
         {
             var f = Fac(G.FactionId); var l = f.Leader; var K = Data.Work.Categories.Keys.ToList();
             int Chance(string k) => Round(Clamp(28 + Me.Stats[2] * .35 + (k == f.Bent ? 25 : 0) + (TrustOf(l) - 50) * .4, 5.0, 95.0));
-            var req = new ModalRequest { Title = "건의", Date = $"{G.Location}, {f.Name} 본부", Art = "meeting", Text = $"{Name(l)} {f.Title} 앞에서 다음 회의까지의 방침을 제안한다. 받아들여지면 그 분야의 임무 성공률이 10% 오른다." };
+            var req = new ModalRequest { Title = "건의", Date = $"{G.Location}, {f.Name}", Art = "meeting", Text = $"{Name(l)} {f.Title} 앞에서 다음 회의까지의 방침을 제안한다. 받아들여지면 그 분야의 임무 성공률이 10% 오른다." };
             foreach (var k in K) req.Choices.Add(new Choice(PolicyWords[k].name, $"받아들일 가망 {Chance(k)}%"));
             req.Choices.Add(Choice.Close("물러난다"));
             int c = await View.Ask(req); if (c >= K.Count) return false;
@@ -484,7 +484,7 @@ namespace IndependenceWar.Core
         {
             if (await View.Ask(new ModalRequest { Title = "단체를 떠날 것인가", Text = Lord ? "부대는 흩어지고, 당신은 다시 혼자가 된다." : "신분이 두 단계 내려가고 동료들의 믿음을 잃는다. 떠난 단체에는 다시 들어갈 수 없다.", Choices = { new Choice("떠난다", style: Choice.Do), Choice.Close("남는다") } }) != 0) return false;
             var s = Take(); var old = Fac(G.FactionId).Name; bool led = Lord; if (led) Disband(); else Leave();
-            Done(s, $"{Josa(old, "을", "를")} 떠나 무소속으로 돌아갔다. {Dn(led ? "거느리던 부대와 본부를 모두 내려놓음" : "동료 친밀도 -15").TrimEnd()}", "event", "단체를 떠났다");
+            Done(s, $"{Josa(old, "을", "를")} 떠나 무소속으로 돌아갔다. {Dn(led ? "거느리던 부대와 세력권을 모두 내려놓음" : "동료 친밀도 -15").TrimEnd()}", "event", "단체를 떠났다");
             return true;
         }
 
@@ -495,7 +495,7 @@ namespace IndependenceWar.Core
         const int FoundGift = 15, PoachCost = 4;
 
         /// <summary>새 단체에 함께할 사람을 고르고 이름을 지어 단체를 세운다. 사람은 어디에 있든 기별을 받고 모인다.
-        /// 병력도 본부도 없이 시작하므로, 대원을 모으고 본부를 둘 고을을 골라야 한다.</summary>
+        /// 병력도 세력권도 없이 시작하므로, 대원을 모으고 빈 고을을 세력권에 넣어야 한다.</summary>
         async Task<bool> Found()
         {
             var L = await View.PickFounders(Pals(), FoundPeople); if (L == null || L.Count < FoundPeople) return false;
@@ -506,7 +506,7 @@ namespace IndependenceWar.Core
             G.Relations = StartRelations("me"); foreach (var f in left) if (G.Relations.ContainsKey(f)) G.Relations[f] = Math.Max(0, G.Relations[f] - PoachCost);
             G.Allies = new List<string>(); G.Duty = null; Me.Faction = "me"; Me.Rank = 0;
             Note($"<b>{G.Location}에서 {Josa(name, "을", "를")} 세웠다.</b> 함께한 사람: {string.Join(", ", L.Select(Name))}.", "event"); Fx("cheer");
-            await Tell($"{name}, 첫걸음", G.Location, "앞에 선다", "meeting", $"{string.Join(", ", L.Select(Name))}. 기별을 받은 사람들이 한자리에 모여 이름을 적었다. 아직 병사도 본부도 없다. 뜻을 함께하는 사람들뿐이다.", "", Block.Rich(Up($"동지 {L.Count}명") + Up($"군자금 {G.Funds}") + Dn("병력 0명") + Dn("본부 없음")), Block.Rich("<size=16>내무에서 대원을 모집하고, 알맞은 고을에 본부를 마련하자. 조계와 일본군 세력권에서는 대원을 모집할 수 없다.</size>"));
+            await Tell($"{name}, 첫걸음", G.Location, "앞에 선다", "meeting", $"{string.Join(", ", L.Select(Name))}. 기별을 받은 사람들이 한자리에 모여 이름을 적었다. 아직 병사도 머물 고을도 없다. 뜻을 함께하는 사람들뿐이다.", "", Block.Rich(Up($"동지 {L.Count}명") + Up($"군자금 {G.Funds}") + Dn("병력 0명") + Dn("세력권 없음")), Block.Rich("<size=16>군무에서 대원을 모집하고, 빈 고을을 찾아가 내무에서 세력권에 넣자. 조계와 일본군 세력권에서는 대원을 모집할 수 없다.</size>"));
             return true;
         }
 
@@ -520,10 +520,10 @@ namespace IndependenceWar.Core
             }
             var r = G.Factions[f]; r.Merged = true; var seat = SeatOf(f); Fold(f, G.FactionId);
             foreach (var m in G.Men.Values.Where(m => m.Faction == f)) { m.Faction = G.FactionId; m.Status = Status.In; m.Trust = Math.Max(52, m.Trust); m.Idle = 0; m.Post = ""; }
-            var gain = new Effects { ["members"] = Round(r.Members * .35), ["funds"] = Round(r.Funds * .5), ["rep"] = 12, ["morale"] = 8 };
-            Apply(new Effects(gain) { ["horse"] = r.Horses, ["mg"] = Math.Min(1, r.Mg) }, true); Merit(G_Hero, 60);
+            var gain = new Effects { ["members"] = Round(r.Members * .35), ["funds"] = Round(r.Funds * .5), ["horse"] = r.Horses, ["mg"] = Math.Min(1, r.Mg) };
+            Welcome(f, seat, gain); Apply(new Effects { ["rep"] = 12, ["morale"] = 8 }, true); Merit(G_Hero, 60);
             Done(s, $"<b>{Josa(z.Name, "이", "가")} {Josa(Fac(G.FactionId).Name, "과", "와")} 하나가 되었다.</b>", "good"); Fx("cheer");
-            await Tell("하나의 이름 아래", G.Location, "함께 가자", "meeting", $"밤을 새운 회의 끝에 {Josa(z.Name, "이", "가")} 뜻을 합쳤다. {seat}의 사람들이 이제 당신과 함께 움직이고, 그곳은 우리 세력권이 되었다.", "", SumBlock(s));
+            await Tell("하나의 이름 아래", G.Location, "함께 가자", "meeting", $"밤을 새운 회의 끝에 {Josa(z.Name, "이", "가")} 뜻을 합쳤다. {seat}의 사람들이 이제 당신과 함께 움직이고, 그곳은 우리 세력권이 되었다. 그쪽의 대원과 돈은 그 고을 창고에 있다.", "", SumBlock(s));
         }
 
         static readonly string[] SiegeForce = { "inf", "inf", "jmg", "guard", "gun", "off", "cav", "inf", "inf", "gun", "jmg", "inf" };
@@ -571,11 +571,20 @@ namespace IndependenceWar.Core
             var s = Take(); Apply(new Effects { ["funds"] = -30 }, true);
             if (r.Win)
             {
-                var f = Own(l); G.Owner[l] = ""; G.Garrison[l] = 0; G.Base[l] = Math.Min(100, Round(G.Base[l] * .6) + Aid(l) * 3); G.Taken[l] = G.Turn; Merit(G_Hero, 40); Apply(new Effects { ["supAll"] = capital ? 6 : 2 }, true); Go(l);
+                var f = Own(l); var camp = StoreOf(G.Location); G.Owner[l] = ""; G.Garrison[l] = 0; G.Base[l] = Math.Min(100, Round(G.Base[l] * .6) + Aid(l) * 3); G.Taken[l] = G.Turn; Merit(G_Hero, 40); Apply(new Effects { ["supAll"] = capital ? 6 : 2 }, true); if (!capital) await Station(l, camp); Go(l);
                 Done(s, $"<b>{Josa(l, "을", "를")} {Fac(f).Short}에게서 되찾아 {Fac(G.FactionId).Short} 세력권에 넣었다.</b>", "good", $"{l} 탈환");
             }
             else { if (!capital) G.Garrison[l] = Math.Max(6, G.Garrison[l] - 4); Done(s, $"{l} 공격에 든 식량과 탄약 값을 치렀다. {(capital ? "총독부는 곧바로 빈자리를 다른 군대로 채웠다" : "적의 수비대가 줄었다")}.", "", $"{l} 공격 실패"); }
             return true;
+        }
+
+        /// <summary>되찾은 고을에 싸운 부대를 얼마나 남길지 정한다. 나머지는 떠나온 고을로 돌아간다.</summary>
+        async Task Station(string l, Store camp)
+        {
+            var (men, horses, mg) = force; if (men < 1 || camp == StoreOf(l)) return; int half = (men + 1) / 2;
+            string Sub(int n) => n == 0 ? Dn($"{Josa(l, "을", "를")} 지킬 병력이 없음") : Up($"{l} 대원 {n * 10}명") + (men > n ? $"나머지 {(men - n) * 10}명은 돌아간다" : "군마와 기관총도 함께 머문다");
+            int c = await View.Ask(new ModalRequest { Title = "얼마나 남겨 둘 것인가", Date = l, Art = "crowd", Text = $"{l}에 창고가 생겼다. 고을은 그곳에 머무는 대원이 지킨다. 남긴 대원의 유지비도 {l}에서 나간다.", Choices = { new Choice("절반을 남긴다", Sub(half)), new Choice("모두 남긴다", Sub(men)), new Choice("남기지 않는다", Sub(0)) } });
+            if (c == 2) return; bool all = c == 1; Pour(Draw(camp, 0, all ? men : half, all ? horses : horses / 2, all ? mg : mg / 2), StoreOf(l));
         }
 
         async Task<bool> Raid()
