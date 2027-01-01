@@ -102,7 +102,7 @@ namespace IndependenceWar.Core
             foreach (var u in squad) if (u.PersonId != "" && u.PersonId != G_Hero && !u.Guest) Aftermath(u.PersonId, r, p.SafeRoad, lines);
             if (r.Down.Contains(G_Hero)) { G.Tired = true; Apply(new Effects { ["morale"] = -5 }, true); lines.Add("당신도 다쳤다. 다음 턴 행동력이 1 줄어든다."); }
             int merit = r.Win ? 16 + Math.Min(14, r.Kills) : 7; Merit(G_Hero, merit);
-            var loss = new Effects { ["morale"] = -13, ["rep"] = -3, ["heat"] = 6 };
+            var loss = new Effects { ["morale"] = -13, ["rep"] = -BattleFail(def.Reward.Get("rep"), r.Retreat), ["heat"] = 6 };
             if (r.Win) { Track("win", 1); Track("funds", def.Reward.Get("funds")); Track("rep", def.Reward.Get("rep")); G.Victories++; Apply(def.Reward, true); Support("cn", 1); } else Apply(loss, true);
             Done(s, $"<b>{def.Name}</b> {(r.Win ? "승리" : r.Retreat ? "철수" : "패배")}.", r.Win ? "good" : "bad"); View.Render();
             var res = new List<(string, string)> { ("물리친 부대", r.Kills.ToString()), ("전사·이탈", (lost * 10).ToString()), ("돌아온 부상병", (Math.Max(0, Round(r.Lost / 10.0) - lost) * 10).ToString()) };

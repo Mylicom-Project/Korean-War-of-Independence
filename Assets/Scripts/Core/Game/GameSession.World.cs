@@ -117,7 +117,7 @@ namespace IndependenceWar.Core
             bool land = SideOf(l) != "C" && OrgsAt(l).Count == 0; // 군벌이 다스리거나 다른 단체가 머무는 고을은 넘어가지 않고 우리만 쫓겨난다
             if (land) Overrun(l, "joseon", 12); else { Lose(l); if (f != "") Evict(f); else G.Base[l] = Round(G.Base[l] * .55); }
             var t = (land ? $"<b>{Josa(l, "이", "가")} 일본군에게 넘어갔다.</b>" : f == "" ? $"<b>일본군이 {l}에서 우리를 몰아냈다.</b>" : $"<b>일본군이 {l}에서 {Josa(name, "을", "를")} 몰아냈다.</b>") + (f != "" ? $" {Josa(name, "은", "는")} {Ro(SeatOf(f))} 물러났다." : "");
-            Apply(new Effects { ["morale"] = -9, ["rep"] = -3 }, true); Done(s, t, "bad"); return $"{t} {Sum(s)}";
+            Apply(new Effects { ["morale"] = -9, ["rep"] = fought ? -3 : -BattleFail(9, false) }, true); Done(s, t, "bad"); return $"{t} {Sum(s)}";
         }
 
         async Task<List<string>> World()

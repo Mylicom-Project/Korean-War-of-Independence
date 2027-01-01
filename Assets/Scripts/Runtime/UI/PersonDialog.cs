@@ -55,6 +55,12 @@ namespace IndependenceWar
                     if (on.childCount == 0) on.Add(Text(wait != "" ? wait : "지금 할 수 있는 일이 없다.", "tip"));
                     right.Add(on);
                 }
+                else if (s.OnHand().Count > 0)
+                {
+                    right.Add(Text("맡은 일", "h3"));
+                    foreach (var x in s.OnHand()) { int id = x.Id; A($"{s.TaskName(x.Kind)} 그만두기", $"{x.Location}, {x.Left}턴 남음. 비용은 사라짐", !s.Locked, () => { s.Recall(id); Draw(); }); }
+                    right.Add(on);
+                }
                 if (mode != "")
                 {
                     var pick = El("chips");

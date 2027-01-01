@@ -68,7 +68,7 @@ namespace IndependenceWar.Core
         async Task<bool> SeekClue()
         {
             var t = OpTarget; int need = ClueNeed(t); bool ok = R.Next() * 100 < ClueChance(); var s = Take();
-            if (!ok) { Apply(new Effects { ["heat"] = 5 }); Done(s, $"{t.Name}에 대해 캐묻다가 눈총을 받았다.", "bad", "정보를 얻지 못하고 눈총을 받았다"); Fx("whistle"); return true; }
+            if (!ok) { Apply(new Effects { ["heat"] = 5, ["rep"] = -ScoutFail }); Done(s, $"{t.Name}에 대해 캐묻다가 눈총을 받았다.", "bad", "정보를 얻지 못하고 눈총을 받았다"); Fx("whistle"); return true; }
             var lines = Finale.Clues[t.Kind]; var line = lines[G.Plot.Clue % lines.Count]; G.Plot.Clue++;
             Done(s, $"{t.Name}: {line}", "good"); Fx("paper");
             await Tell("귀에 담은 이야기", $"{G.Location}, {OpName}", "머릿속에 새긴다", "market", line + (G.Plot.Clue >= need ? "\n흩어진 이야기가 하나의 그림으로 맞추어졌다." : ""), "", SumBlock(s));

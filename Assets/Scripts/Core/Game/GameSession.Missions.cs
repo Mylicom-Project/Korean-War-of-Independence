@@ -25,8 +25,8 @@ namespace IndependenceWar.Core
             var gain = Up($"미국 지지도 +{m.Reward[0]}~{m.Reward.Last()}");
             var ask = new ModalRequest { Title = st.Title, Art = st.Art, Text = st.Desc, Date = $"이벤트 미션, {Today}" };
             ask.Blocks.Add(Block.Rich($"세 단계를 치르며, 성공한 단계가 많을수록 미국의 지지가 크게 오른다. {m.Where} 성공률 +{MissionBoost}%, 비행병단과 협력하면 +{MissionBoost}%. 지금은 {(help > 0 ? Up($"+{help}%") : "도움이 없다")}"));
-            ask.Choices.Add(new Choice("직접 지원한다", $"{gain}모두 실패하면 다친다", style: "go"));
-            ask.Choices.Add(new Choice(pal != null ? $"{Name(pal)} 동지를 추천한다" : "동지를 추천한다", pal == null ? "보낼 동지가 없다" : poor ? $"{(Lord ? "군자금" : "소지금")} {fee} 필요" : gain + Dn($"{(Lord ? "군자금" : "소지금")} -{fee}"), pal == null || poor, pal));
+            ask.Choices.Add(new Choice("직접 지원한다", $"{gain}모두 실패하면 다친다{Shame(MissionFail, "모두 실패하면")}", style: "go"));
+            ask.Choices.Add(new Choice(pal != null ? $"{Name(pal)} 동지를 추천한다" : "동지를 추천한다", pal == null ? "보낼 동지가 없다" : poor ? $"{(Lord ? "군자금" : "소지금")} {fee} 필요" : gain + Shame(MissionFail, "모두 실패하면") + Dn($"{(Lord ? "군자금" : "소지금")} -{fee}"), pal == null || poor, pal));
             ask.Choices.Add(new Choice("나서지 않는다", Describe(no)));
             int c = await View.Ask(ask); var s = Take();
             if (c == 2) { Apply(no); Done(s, $"{m.Name}에 나서지 않았다.", "event", "나서지 않았다"); return; }
@@ -41,7 +41,7 @@ namespace IndependenceWar.Core
                 Fx(ok ? "good" : "bad"); before = $"<b>{x.Name} {(ok ? "성공" : "실패")}.</b> {(ok ? x.Success : x.Failure)}\n";
             }
 
-            Apply(new Effects { ["sup:us"] = m.Reward[won], ["merit"] = 10 + won * 12, ["rep"] = 4 + won * 4 });
+            Apply(new Effects { ["sup:us"] = m.Reward[won], ["merit"] = 10 + won * 12, ["rep"] = won > 0 ? 4 + won * 4 : -MissionFail });
             if (c == 1) { Trust(who, 6); if (won == 0) Man(who).Hurt = 2; } else if (won == 0) Apply(new Effects { ["tired"] = 1 });
             var e = m.Ends[won]; Done(s, $"<b>{m.Name}</b>: 세 단계 가운데 {won}단계를 해냈다. {e.Title}.", won > 1 ? "good" : "event"); View.Render();
             await Tell(e.Title, $"{m.Name}, {Today}", "다음 일을 준비한다", st.Art, before + e.Desc, "", SumBlock(s));

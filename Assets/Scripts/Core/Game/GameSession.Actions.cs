@@ -96,7 +96,7 @@ namespace IndependenceWar.Core
         /// <summary>부서에 지금 고를 것이 있는가. 없으면 부서의 단추도 숨긴다.</summary>
         public bool SpotOpen(string spot, string loc) => OpenMenu(spot, loc).Count > 0 || (spot == "money" && ShopOpen(loc)) || (spot == "foreign" && OpenPartners(loc).Count > 0);
         /// <summary>역참에서 지금 바로 갈 수 있는 이웃 고을</summary>
-        public List<string> Roads(string from) => from != G.Location || InJail ? new List<string>() : Pl(from).Adjacent.Where(to => G.Ap >= Fare(from, to)).ToList();
+        public List<string> Roads(string from) => from != G.Location || InJail || Tied ? new List<string>() : Pl(from).Adjacent.Where(to => G.Ap >= Fare(from, to)).ToList();
         /// <summary>맡은 임무의 명령이 이곳의 메뉴에 있으나 아직 할 수 없을 때, 무엇이 모자란지</summary>
         public string DutyLack(string spot, string loc)
         {
@@ -268,8 +268,8 @@ namespace IndependenceWar.Core
                     Title = () => $"{Trade().Name} 운영", About = () => Trade().Desc,
                     Gain = () => Shop() == null ? Up($"턴마다 수입 {Trade().Income}") : Shop().Level >= ShopTop ? "" : Up("수입 증가"),
                     Loss = () => Shop() == null || Shop().Level < ShopTop ? Dn($"{PurseName} -{BizCost(L())}") : "",
-                    Detail = () => Shop() == null ? $"수색 위험 {(Trade().Risk < 3 ? "낮음" : "보통")}" : $"{Of("shop", Shop().Level)}단계, 수입 {BusinessIncome(Shop(), true)}",
-                    Blocked = () => Shop() != null && Shop().Level >= ShopTop ? "더 키울 수 없다" : G.Funds < BizCost(L()) ? $"군자금 {BizCost(L())} 필요" : "",
+                    Detail = () => Shop() == null ? $"수색 위험 {(Trade().Risk < 3 ? "낮음" : "보통")}" : $"{Of("shop", Shop().Level)}단계, {(Shop().Age == 0 ? "다음 턴에 문을 연다" : $"수입 {BusinessIncome(Shop(), true)}")}",
+                    Blocked = () => Shop() != null && Shop().Age == 0 ? "다음 턴에 문을 연다" : Shop() != null && Shop().Level >= ShopTop ? "더 키울 수 없다" : G.Funds < BizCost(L()) ? $"군자금 {BizCost(L())} 필요" : "",
                 },
                 ["haul"] = new ActionDef("수송", 1, 0, "한 고을에 쌓아 둔 군자금과 대원, 군마, 기관총을 다른 고을로 보낸다")
                 {
@@ -278,7 +278,7 @@ namespace IndependenceWar.Core
                 },
                 ["patrol"] = new ActionDef("고을 정비", 1, 0, "고을을 돌며 사람들을 다독이고 살림을 살핀다")
                 {
-                    Gain = () => (Math.Min(10, Top("base") - G.Base[L()]) is var grow && grow > 0 ? Up($"기반 +{grow}") : "") + Describe(Real(new Effects { ["morale"] = 3, ["merit"] = 3 })), Detail = () => $"지금 기반 {Of("base", G.Base[L()])}", Blocked = NotOurs,
+                    Gain = () => (Math.Min(10, Top("base") - G.Base[L()]) is var grow && grow > 0 ? Up($"기반 +{grow}") : "") + Describe(Real(new Effects { ["morale"] = 3, ["merit"] = 3 })), Detail = () => $"{Span(1)}. 지금 기반 {Of("base", G.Base[L()])}", Blocked = NotOurs,
                 },
                 ["chief"] = new ActionDef("고을 책임자", 0, 0, "이 고을을 맡을 동지를 앉힌다. 기반이 저절로 자라고 이곳의 임무가 쉬워진다")
                 {
@@ -323,6 +323,7 @@ namespace IndependenceWar.Core
                 ["rumor"] = new ActionDef("탐문", 1, 0, "사람이 모이는 곳에서 소문을 듣는다. 셋 가운데 하나를 알아낸다") { Gain = () => Up("숨은 인물") + Up("부호의 재산") + Up("정보 +1") },
                 ["quest"] = new ActionDef("의뢰", 2, 0, "어려운 사람의 부탁을 들어준다. 실패하면 얻는 것이 없다")
                 {
+                    Detail = () => Span(1),
                     Gain = () => Up($"{(Lord ? "군자금" : "소지금")} +5~{(Lord ? 27 : 18)}") + Up("명성 +2~4"), Blocked = () => G.Used.Contains("quest") ? "이번 턴에는 더 없다" : "",
                 },
                 ["feast"] = new ActionDef("식사 모임", 1, 0, "곁에 있는 사람들과 상을 차리고 어울린다")
@@ -338,6 +339,8 @@ namespace IndependenceWar.Core
         public string Why(string k)
         {
             var a = Actions[k];
+            if (Chores.Contains(k) && Sent(k)) return "이미 하고 있다. 턴을 마치면 끝난다";
+            if (Parting.Contains(k) && OnHand().Count > 0) return "맡은 일을 먼저 끝내거나 그만두어야 한다";
             if (Bound != "" && (InJail || !OpCommands.Contains(k))) return Bound;
             if (!Can(k)) return HasFaction ? $"{Posts[CommandRank[k]].Name}부터 할 수 있다" : "단체에 들어가야 한다";
             if (G.Ap < a.Ap) return $"행동력 {a.Ap} 필요";
@@ -363,9 +366,7 @@ namespace IndependenceWar.Core
                     foreach (var i in guests) await Tale(i);
                     break;
                 case "patrol":
-                    Apply(new Effects { ["morale"] = 3 }); if (Lord) Apply(new Effects { ["members"] = 1 });
-                    AddBase(L, 10); Apply(new Effects { ["merit"] = 3 }); if (G.Chiefs.TryGetValue(L, out var c)) Trust(c, 4);
-                    Done(s, $"{Josa(L, "을", "를")} 돌보았다.", "", "고을 정비"); Fx("step"); break;
+                    TakeOn(k, "", 0, 0, 1); break;
                 case "rest": Apply(new Effects { ["heat"] = -RestHeat }); TakeCover(); if (AtTarget && G.Plot.Arm > 0 && G.Plot.Hide != L) { G.Plot.Hide = L; Done(s, $"{L}의 뒷골목에 은신처를 마련했다.", "good", "은신처를 마련했다"); } else Done(s, "잠시 몸을 숨겼다.", "", "몸을 숨겼다"); Fx("paper"); break;
                 case "annex": G.Taken[L] = G.Turn; Done(s, $"<b>{Josa(L, "을", "를")} {Fac(G.FactionId).Short} 세력권에 넣었다.</b>", "good", "세력권에 넣었다"); Fx("stamp"); break;
                 case "biz": if (BusinessAt(L) is Business shop) GrowBusiness(shop.Id, true); else OpenBusiness(L, true); break;
@@ -440,19 +441,12 @@ namespace IndependenceWar.Core
         async Task<bool> Quest()
         {
             var q = Data.Events.Quests[(G.Turn * 7 + Array.IndexOf(Where, G.Location) * 3) % Data.Events.Quests.Count];
-            int p = Round(Clamp(54 + (Me.Stats[q.Stat] - q.Difficulty) * 1.2, 10.0, 95.0)), pay = Round(q.Pay * (Lord ? 1.5 : 1));
-            var gain = new Effects { [Lord ? "funds" : "purse"] = pay, ["rep"] = q.Rep };
-            if (await View.Ask(new ModalRequest { Title = q.Name, Date = $"{G.Location}, 어려운 부탁", Art = "village", Text = $"“{q.Ask}”", Choices = { new Choice("맡는다", $"{Data.Rules.Stats[q.Stat]} {Me.Stats[q.Stat]}, 성공 {p}%. {Describe(gain)}", style: Choice.Do), Choice.Close("돌아선다") } }) != 0) return false;
-            bool ok = R.Next() * 100 < p; var s = Take();
-            if (ok)
-            {
-                Apply(gain); Track("rep", q.Rep); if (R.Next() < .35) GrowStat(G_Hero, q.Stat);
-                foreach (var i in Folk(G.Location)) Trust(i, 2);
-                if (MineAt(G.Location)) AddBase(G.Location, 3); AddFavor(G.Location, 4);
-            }
-            await Verdict(s, ok, q.Name, ok ? q.Done : "의뢰를 끝내지 못해 약속한 보수를 받지 못했다.");
+            if (await View.Ask(new ModalRequest { Title = q.Name, Date = $"{G.Location}, 어려운 부탁", Art = "village", Text = $"“{q.Ask}”", Choices = { new Choice("맡는다", $"{Data.Rules.Stats[q.Stat]} {Me.Stats[q.Stat]}, 성공 {QuestChance(q)}%. {Describe(QuestGain(q))}{Shame(EventFail)}이번 턴을 마치면 결과가 나온다", style: Choice.Do), Choice.Close("돌아선다") } }) != 0) return false;
+            TakeOn("quest", Data.Events.Quests.IndexOf(q).ToString(), 0, 0, 1);
             return true;
         }
+        int QuestChance(QuestDef q) => Round(Clamp(54 + (Me.Stats[q.Stat] - q.Difficulty) * 1.2, 10.0, 95.0));
+        Effects QuestGain(QuestDef q) => new Effects { [Lord ? "funds" : "purse"] = Round(q.Pay * (Lord ? 1.5 : 1)), ["rep"] = q.Rep };
 
         async Task<bool> Propose()
         {
@@ -563,7 +557,7 @@ namespace IndependenceWar.Core
         {
             var L = Raidable();
             var req = new ModalRequest { Title = "어디를 공격할 것인가", Date = G.Location, Art = "march", Text = "일본군 거점을 쳐서 고을을 우리 세력권에 넣는다. 이겨도 일본군이 곧 되찾으러 온다. 정면으로 붙는 만큼 위험이 크다. 부대는 육로로만 나아간다. 국내에서는 손잡은 단체와 중국 세력이 많을수록 함께 싸우는 부대가 늘고, 일본군의 증원이 줄어든다." };
-            foreach (var x in L) req.Choices.Add(new Choice(x, $"{(Pl(x).Thrust != "" && x != Finale.City ? "국내 진공의 목표. " : "")}적 {SiegeUnits(x)}개 부대, 약 {Defenders(x)}명. {Describe(SiegeReward(x))}{(Rally(x) > 0 ? Up($"연합 부대 {Rally(x)}개가 함께 싸움") : "")}{(Relief(x) > 0 ? Dn($"일본군 증원 {Relief(x)}개 부대") : "")}"));
+            foreach (var x in L) req.Choices.Add(new Choice(x, $"{(Pl(x).Thrust != "" && x != Finale.City ? "국내 진공의 목표. " : "")}적 {SiegeUnits(x)}개 부대, 약 {Defenders(x)}명. {Describe(SiegeReward(x))}{(Rally(x) > 0 ? Up($"연합 부대 {Rally(x)}개가 함께 싸움") : "")}{(Relief(x) > 0 ? Dn($"일본군 증원 {Relief(x)}개 부대") : "")}{Shame(BattleFail(SiegeReward(x)["rep"], false), "패하면")}"));
             req.Choices.Add(Choice.Close("그만둔다"));
             int c = await View.Ask(req); if (c >= L.Count) return false;
             var l = L[c]; bool capital = l == Finale.City; var r = await Fight(SiegeDef(l, R.Int(1000000)));
@@ -608,6 +602,7 @@ namespace IndependenceWar.Core
         public async Task<bool> Travel(string to, string spot = "")
         {
             if (Busy || InJail || G.Over || to == G.Location) return false;
+            if (Tied) { View.Toast("맡은 일이 끝날 때까지 떠날 수 없다"); return false; }
             if (G.Ap < 1) { View.Toast("행동력이 없다"); return false; }
             int need = NextFare(to); if (need == 0) { View.Toast($"{Ro(to)} 가는 길이 없다"); return false; }
             if (G.Ap < need) { G.Destination = to; G.DestinationSpot = spot ?? ""; View.Toast($"먼 길이라 행동력 {need}이 필요하다. 다음 턴에 이어서 떠난다"); View.Save(); View.Render(); return false; }
@@ -627,7 +622,7 @@ namespace IndependenceWar.Core
 
         public async Task Move(string to)
         {
-            if (Busy || InJail || G.Over || to == G.Location) return;
+            if (Busy || InJail || G.Over || Tied || to == G.Location) return;
             if (!Pl(G.Location).Adjacent.Contains(to)) { View.Toast($"{G.Location}에서 {Ro(to)} 바로 가는 길이 없다"); return; }
             int fare = Fare(G.Location, to); if (G.Ap < fare) { View.Toast(G.Ap < 1 ? "행동력이 없다" : $"행동력 {fare}이 필요하다"); return; }
             Busy = true; var from = G.Location; Go(to); G.Ap -= fare; G.Plot.Hide = ""; G.Cover = 0;

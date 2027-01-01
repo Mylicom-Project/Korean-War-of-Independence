@@ -14,9 +14,7 @@ namespace IndependenceWar.Core
         {
             if (Busy || G.Over) return;
             Busy = true; var reports = new List<TaskReport>(); var news = new List<string>();
-            Gather(); foreach (var x in G.Tasks) x.Left--;
-            var done = G.Tasks.Where(x => x.Left <= 0).ToList(); G.Tasks.RemoveAll(x => x.Left <= 0);
-            foreach (var x in done) { using var here = At(x.Location); var s = Take(); var r = Settle(x); if (r == null) continue; reports.Add(r); if (!Lord && r.Ok) Merit(G_Hero, 4); Close(r, s, x.Cost); }
+            Gather(); DropWork(news); Work(reports);
             var trade = RunBusinesses(); Haul(news); bool caught = G.Heat >= 100; int up = Upkeep(), income = PlaceIncome(); Settlement(news);
             foreach (var c in G.Chiefs) { AddBase(c.Key, 3 + Round(Man(c.Value).Stats[3] / 22.0)); Merit(c.Value, 3); }
             if (G.Turn % 3 == 0) foreach (var l in G.Worn.Keys.ToList()) if (G.Worn[l] > 0) G.Worn[l]--;
@@ -37,7 +35,7 @@ namespace IndependenceWar.Core
             if (G.Turn >= Data.Balance.Turns) { await LastTurn(); return; }
             if (G.Turn == FirstYearEnd) { await FirstYearOver(); if (await Settled()) return; }
 
-            G.Turn++; G.Ap = Data.Balance.ActionPoints - (G.Tired ? 1 : 0); G.Tired = false; G.Used.Clear(); if (InJail && G.Jail > 1) G.Ap = 0;
+            G.Turn++; G.Ap = Data.Balance.ActionPoints - (G.Tired ? 1 : 0) - (Tied ? TieAp : 0); G.Tired = false; G.Used.Clear(); if (InJail && G.Jail > 1) G.Ap = 0;
             if (!Quiet) { View.Music("camp"); View.Render(); await View.TurnCard(); }
             await MapEvents(); if (await Settled()) return;
             if (InJail && --G.Jail == 0) await Release();
@@ -56,6 +54,14 @@ namespace IndependenceWar.Core
             if (G.Turn % CouncilEvery == 1 && Bound == "") await Council();
             if (await Settled()) return;
             Busy = false; View.Music("camp"); View.Save(); View.Render();
+        }
+
+        /// <summary>맡은 일이 한 턴씩 나아가고, 끝난 일은 결과를 낸다.</summary>
+        void Work(List<TaskReport> reports)
+        {
+            foreach (var x in G.Tasks) x.Left--;
+            var done = G.Tasks.Where(x => x.Left <= 0).ToList(); G.Tasks.RemoveAll(x => x.Left <= 0);
+            foreach (var x in done) { using var here = At(x.Location); var s = Take(); var r = Settle(x); if (r == null) continue; reports.Add(r); if (!Lord && r.Ok && !ByHero(x)) Merit(G_Hero, 4); Close(r, s, x.Cost); }
         }
 
         /// <summary>살림을 셈한다.</summary>

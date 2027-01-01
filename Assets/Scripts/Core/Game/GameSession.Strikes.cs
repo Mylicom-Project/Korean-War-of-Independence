@@ -90,7 +90,7 @@ namespace IndependenceWar.Core
         {
             var id = G.Op; var t = Finale.Targets[id]; var s = Take(); Apply(new Effects { ["purse"] = -PrepCost });
             bool ok = R.Next() * 100 < PrepChance();
-            if (ok) G.Prep[id] = PrepOf(id) + 1; else Apply(new Effects { ["heat"] = 7 });
+            if (ok) G.Prep[id] = PrepOf(id) + 1; else Apply(new Effects { ["heat"] = 7, ["rep"] = -ScoutFail });
             Done(s, $"{t.Name}: {(ok ? "경비와 골목을 살폈다." : "살피다가 의심을 샀다.")}", ok ? "good" : "bad", ok ? "답사 성공" : "답사 실패, 의심을 샀다"); Fx(ok ? "paper" : "whistle");
             return true;
         }
@@ -99,12 +99,12 @@ namespace IndependenceWar.Core
         {
             var id = G.Op; var t = Finale.Targets[id]; string what = OpName;
             var ask = new ModalRequest { Title = "거사의 날", Date = $"{Today}, {G.Location}", Art = "night", Text = $"목표는 {what}. 한 번 나서면 되돌릴 수 없다. 해내더라도 빠져나올 수 있을지는 알 수 없다." };
-            ask.Choices.Add(new Choice("결행한다", $"성공 {StrikeChance(id)}%. 탈출은 성공했을 때 {EscapeChance(id, true)}%, 실패했을 때 {EscapeChance(id, false)}%", style: Choice.Do)); ask.Choices.Add(Choice.Close("더 살핀다"));
+            ask.Choices.Add(new Choice("결행한다", $"성공 {StrikeChance(id)}%. 탈출은 성공했을 때 {EscapeChance(id, true)}%, 실패했을 때 {EscapeChance(id, false)}%. {Shame(StrikeFail(OpRep(id)))}", style: Choice.Do)); ask.Choices.Add(Choice.Close("더 살핀다"));
             if (await View.Ask(ask) != 0) return false;
 
             bool ok = R.Next() * 100 < StrikeChance(id); int run = EscapeChance(id, ok);
             var s = Take(); if (G.Intel > 0) Apply(new Effects { ["intel"] = -Math.Min(3, G.Intel) });
-            bool team = TeamOp; var mate = Mate; var e = ok ? new Effects { ["rep"] = OpRep(id), ["merit"] = OpMerit, ["morale"] = team ? 10 : 6, ["sup:cn"] = 3, ["supAll"] = 1, ["heat"] = 28 } : new Effects { ["heat"] = 18, ["morale"] = -2 };
+            bool team = TeamOp; var mate = Mate; var e = ok ? new Effects { ["rep"] = OpRep(id), ["merit"] = OpMerit, ["morale"] = team ? 10 : 6, ["sup:cn"] = 3, ["supAll"] = 1, ["heat"] = 28 } : new Effects { ["heat"] = 18, ["morale"] = -2, ["rep"] = -StrikeFail(OpRep(id)) };
             if (ok) { G.Strikes.Add(id); G.Prep.Remove(id); Inspire(t.Location); } else G.Prep[id] = 0;
             if (team) { if (ok) e["relAll"] = 3; else e["merit"] = -Clamp(Me.Merit - Posts[Me.Rank].Merit, 0, 10); Trust(Leader, ok ? 8 : -3); }
             Apply(e, true); if (ok) Track("strike", 1);

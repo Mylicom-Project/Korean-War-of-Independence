@@ -113,7 +113,7 @@ namespace IndependenceWar
         void Footer()
         {
             footer.Clear();
-            footer.Add(Tile("me", () => OpenPerson(GameSession.G_Hero), "select", Face(GameSession.G_Hero), El("", Text(S.Name(GameSession.G_Hero), "nm"), Text(S.HeroTitle, "muted small"))));
+            footer.Add(Tile("me", () => OpenPerson(GameSession.G_Hero), "select", Face(GameSession.G_Hero), El("", Text(S.Name(GameSession.G_Hero), "nm"), Text(S.Working() is var busy && busy != "" ? busy : S.HeroTitle, busy != "" ? "gold small" : "muted small"))));
             var (who, line) = S.Advice(); var d = G.Duty; bool ok = d != null && d.Got >= d.Need, mine = S.HasFaction && !S.Lord && d != null && S.Bound == "";
             var want = S.Bound == "" ? S.Wanting : "";
             var head = mine ? $"<size=15><color={Ko.Muted}>맡은 임무</color></size>  {app.Data.Work.Duties[d.Kind].Name}  <color={(ok ? Ko.Good : Ko.Gold)}>{GameSession.Shown(d.Kind, d.Got)}/{GameSession.Shown(d.Kind, d.Need)}</color>" : S.InOp ? $"<size=15><color={Ko.Muted}>특수작전</color></size>  <color={Ko.Gold}>{S.OpName}</color>" : want != "" ? $"<size=15><color={Ko.Muted}>임무</color></size>  {want} 책임자 임명  <color={Ko.Gold}>{S.ErrandLeft}턴 남음</color>" : who != GameSession.G_Hero ? S.Name(who) : "";
@@ -239,7 +239,7 @@ namespace IndependenceWar
                     continue;
                 }
                 var t = app.Data.Tasks[k]; var pn = S.Plan(k, new[] { GameSession.G_Hero }, L, t.NeedsRich != 0 ? S.RichAt(L).FirstOrDefault() ?? "" : "", t.NeedsStake != 0 ? 30 : 0);
-                string line = $"성공 {pn.Chance}%" + (pn.Risk > 14 ? $", <color={Ko.Bad}>위험 {pn.Risk}%</color>" : "") + (S.Now(pn.Effects) is var now && now != "" ? ". " + now : "");
+                string line = $"{GameSession.Span(pn.Days)}. 성공 {pn.Chance}%" + (pn.Risk > 14 ? $", <color={Ko.Bad}>위험 {pn.Risk}%</color>" : "") + (S.Now(pn.Effects) is var now && now != "" ? ". " + now : "");
                 on.Add(Command(t.Name, S.ApOf(k), t.Desc, S.TaskDeal(k, pn, S.CostOf(k, L), true), line, via(() => Run(S.DoSelf(k)))));
             }
         }

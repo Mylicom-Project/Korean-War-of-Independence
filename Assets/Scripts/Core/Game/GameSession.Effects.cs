@@ -149,6 +149,7 @@ namespace IndependenceWar.Core
 
         async Task RunEvent(EventRequest ev)
         {
+            foreach (var c in ev.Choices.Where(c => c.Chance > 0)) { c.Ng = new Effects(c.Ng ?? new Effects()); if (c.Ng.Get("rep") > -EventFail) c.Ng["rep"] = -EventFail; } // 사건에서 실패하면 명성도 잃는다
             if (ev.Music != null) View.Music(ev.Music);
             var cs = ev.Choices.Select(c =>
             {

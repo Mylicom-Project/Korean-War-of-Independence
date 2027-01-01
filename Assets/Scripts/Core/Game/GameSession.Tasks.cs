@@ -57,7 +57,7 @@ namespace IndependenceWar.Core
             if (k == "drill" && Risky(loc)) return "적의 눈앞에서는 할 수 없다";
             if (k == "bond" && !Allied("imsi")) return "임시정부와 협력해야 한다(관계 50)";
             if ((k == "rifle" && G.Arms >= Top("arms")) || (k == "mgun" && G.Mg >= MgTop)) return "더 늘릴 수 없다";
-            if (Sent(k)) return "이미 동지를 보냈다. 돌아온 뒤에 다시 할 수 있다";
+            if (Sent(k)) return G.Tasks.Any(x => x.Kind == k && ByHero(x)) ? "이미 직접 하고 있다. 끝난 뒤에 다시 할 수 있다" : "이미 동지를 보냈다. 돌아온 뒤에 다시 할 수 있다";
             if (t.NeedsRich != 0 && RichAt(loc).Count == 0) return "알려진 부호가 없다. 정보 수집으로 찾는다";
             if (t.NeedsJailed != 0 && Jailed().Count == 0) return "붙잡힌 동지가 없다";
             if (k == "hire" && FoundAt(loc).Count == 0) return "알려진 무소속 인물이 없다";
@@ -129,11 +129,11 @@ namespace IndependenceWar.Core
         }
 
         // ── 파견 ──
-        /// <summary>동지가 나가 있는 임무인가. 돌아올 때까지 다시 보내거나 몸소 할 수 없고, 메뉴와 파견 창에서 숨는다. 다른 단체와의 교섭은 상대마다 따로 본다.</summary>
-        public bool Sent(string k) => k == "squad" ? G.Tasks.Any(x => x.Kind == SquadTask) : k != "dip" && Data.Tasks.ContainsKey(k) && G.Tasks.Any(x => x.Kind == k);
+        /// <summary>동지가 나가 있거나 내가 하고 있는 임무인가. 끝날 때까지 다시 보내거나 몸소 할 수 없고, 메뉴와 파견 창에서 숨는다. 다른 단체와의 교섭은 상대마다 따로 본다.</summary>
+        public bool Sent(string k) => k == "squad" ? G.Tasks.Any(x => x.Kind == SquadTask) : k != "dip" && (Data.Tasks.ContainsKey(k) || Chores.Contains(k)) && G.Tasks.Any(x => x.Kind == k);
         public bool SentTo(string k, string arg) => G.Tasks.Any(x => x.Kind == k && x.Arg == arg);
-        /// <summary>나가 있는 임무들의 목록</summary>
-        public List<string> Away() => G.Tasks.Where(x => x.Kind != "move").Select(x => $"{TaskName(x.Kind)}({x.Location}, {string.Join("·", x.Who.Select(Name))}, {x.Left}턴 남음)").ToList();
+        /// <summary>동지가 나가 있는 임무들의 목록</summary>
+        public List<string> Away() => G.Tasks.Where(x => x.Kind != "move" && !ByHero(x)).Select(x => $"{TaskName(x.Kind)}({x.Location}, {string.Join("·", x.Who.Select(Name))}, {x.Left}턴 남음)").ToList();
 
         /// <summary>파견하는 임무의 갈래. 부서와 갈래의 이름은 부서의 메뉴(Menu)와 같다.</summary>
         public static readonly (string spot, string head, string[] keys)[] Errands =
@@ -194,7 +194,7 @@ namespace IndependenceWar.Core
             var x = G.Tasks.Find(z => z.Id == id); if (x == null) return;
             foreach (var i in x.Who) Man(i).Task = 0;
             G.Tasks.Remove(x);
-            Note($"{TaskName(x.Kind)} 명령을 거두었다. 이미 쓴 비용은 돌아오지 않는다.");
+            Note(ByHero(x) ? $"하던 {Josa(TaskName(x.Kind), "을", "를")} 그만두었다. 이미 쓴 행동력과 비용은 돌아오지 않는다." : $"{TaskName(x.Kind)} 명령을 거두었다. 이미 쓴 비용은 돌아오지 않는다.");
         }
 
         void Vacate(string i)
@@ -224,6 +224,7 @@ namespace IndependenceWar.Core
         {
             if (x.Kind == "move") { Man(x.Who[0]).Location = x.Location; Man(x.Who[0]).Task = 0; return null; }
             if (x.Kind == SquadTask) return SettleSquad(x);
+            if (Chores.Contains(x.Kind)) return SettleChore(x);
             string k = x.Kind; var t = Data.Tasks[k]; var pn = Plan(k, x.Who, x.Location, x.Arg, x.Stake);
             double roll = R.Next() * 100; bool ok = roll < pn.Chance, crit = ok && roll < pn.Chance * .16;
             var lead = x.Who.OrderByDescending(i => Fitness(i, k)).First();
@@ -241,6 +242,7 @@ namespace IndependenceWar.Core
             }
             else if (k == "donate" || k == "overseas") e["funds"] = Round(pn.Effects.Get("funds") * .4);
             else if (k == "enlist") e["members"] = 1;
+            if (!ok) e.Plus("rep", -TaskFail(k));
             int heat = Round(t.Heat * (ok ? 1 : 1.3) * (Risky(x.Location) ? 1.25 : 1)); if (heat != 0) e.Plus("heat", heat);
             if (k == "donate") G.Worn[x.Location] = (G.Worn.TryGetValue(x.Location, out var w) ? w : 0) + 1;
             if (k == "bond" && ok) G.BondsSold++;
@@ -269,12 +271,13 @@ namespace IndependenceWar.Core
             if (k == "sweep" && ok && Man("pi").Status == Status.In && Man("pi").Trust < 60) r.Mole = true;
             if (e.Get("funds") > 0) { var key = t.Category == "fund" ? k : "etc"; G.Earned[key] = Earned(key) + e["funds"]; }
             Apply(e);
-            foreach (var i in x.Who) { var m = Man(i); m.Task = 0; m.Location = x.Location; Merit(i, ok ? 9 + t.Days * 3 + (crit ? 8 : 0) : 3); Trust(i, ok ? 1 : -1); }
+            foreach (var i in x.Who) { var m = Man(i); m.Task = 0; if (i != G_Hero) m.Location = x.Location; Merit(i, ok ? 9 + t.Days * 3 + (crit ? 8 : 0) : 3); Trust(i, ok ? 1 : -1); }
             int best = Array.IndexOf(t.Weights, t.Weights.Max());
             if (ok && R.Next() < (lead == G_Hero ? .5 : .4) && Man(lead).Stats[best] < 99) { Man(lead).Stats[best]++; r.StatUp = $"{Name(lead)} {Data.Rules.Stats[best]} +1"; }
 
             if (R.Next() * 100 < pn.RawRisk * (ok ? .55 : 1.7)) SettleHarm(x, r, lead);
             Tally(k, ok, e);
+            if (!HasFaction && k == "smuggle" && ok) G.Purse += e.Get("funds") - Round(e.Get("funds") * .4);
             return r;
         }
 
@@ -348,6 +351,7 @@ namespace IndependenceWar.Core
         }
 
         // ── 몸소 하는 임무 ──
+        // 나선 턴에 행동력과 비용을 치르고, 결과는 파견처럼 턴이 지나야 나온다(GameSession.Work.cs).
         public int ApOf(string k) => k == "hire" ? 9 : Data.Tasks[k].Days > 1 ? 3 : 2;
         public string SelfWhyNot(string k)
         {
@@ -378,27 +382,20 @@ namespace IndependenceWar.Core
                 var list = targets.Count > 0 ? targets.Select(a => (arg: a, stake: 0, text: ArgName(k, a))).ToList()
                     : stakes.Count > 0 ? stakes.Select(v => (arg: "", stake: v, text: $"밑천 {v}을 건다")).ToList()
                     : new List<(string arg, int stake, string text)> { ("", 0, "직접 나선다") };
-                var req = new ModalRequest { Title = t.Name, Style = "picks", Date = $"{L}, 행동력 {ApOf(k)}", Text = t.Desc };
+                var req = new ModalRequest { Title = t.Name, Style = "picks", Date = $"{L}, 행동력 {ApOf(k)}", Text = t.Desc + (SelfDays(k) is var span && span > 1 ? $"\n{span}턴이 걸린다. 그동안 이 고을을 떠날 수 없고, 이어지는 턴마다 행동력 {TieAp}이 든다." : "\n이번 턴을 마치면 결과가 나온다.") };
                 foreach (var z in list)
                 {
                     var p = Plan(k, new[] { G_Hero }, L, z.arg, z.stake); int c = CostOf(k, L, z.stake);
                     var d = Describe(WithHeat(!HasFaction && k == "smuggle" ? new Effects { ["purse"] = p.Effects.Get("funds") } : p.Effects, t.Heat));
-                    req.Choices.Add(new Choice(z.text, $"성공 {p.Chance}%, 체포·부상 {p.Risk}%. {(d != "" ? d + OutreachGain(k) : Up("동지 발견"))}{(c > 0 ? Dn($"{PurseName} -{c}") : "")}", style: targets.Count + stakes.Count == 0 ? Choice.Do : ""));
+                    req.Choices.Add(new Choice(z.text, $"성공 {p.Chance}%, 체포·부상 {p.Risk}%. {(d != "" ? d + OutreachGain(k) : Up("동지 발견"))}{(c > 0 ? Dn($"{PurseName} -{c}") : "")}{Shame(TaskFail(k))}", style: targets.Count + stakes.Count == 0 ? Choice.Do : ""));
                 }
                 req.Choices.Add(Choice.Close("그만둔다"));
                 int i = await View.Ask(req);
                 if (i >= list.Count) { Busy = false; return; }
                 arg = list[i].arg; stake = list[i].stake;
             }
-            var s = Take(); G.Ap -= ApOf(k); Apply(new Effects { ["funds"] = -CostOf(k, L, stake) }); Rested(k);
-            var r = Settle(new Assignment { Kind = k, Who = new List<string> { G_Hero }, Location = L, Arg = arg, Stake = stake });
-            if (!HasFaction && k == "smuggle" && r.Ok) G.Purse += r.Effects.Get("funds") - Round(r.Effects.Get("funds") * .4);
-            Close(r, s);
-            if (!Quiet)
-            {
-                View.Render(); View.Fx(r.BadText != null ? "bad" : r.Ok ? "good" : "paper");
-                await Tell(r.Great ? "큰 성과를 거두다" : r.Ok ? "일을 마치다" : "일이 틀어지다", Today, "확인했다", null, "", "solo", new Block { Kind = Block.Type.Report, Reports = new List<TaskReport> { r } });
-            }
+            int days = Plan(k, new[] { G_Hero }, L, arg, stake).Days, cost = CostOf(k, L, stake);
+            G.Ap -= ApOf(k); Apply(new Effects { ["funds"] = -cost }); Rested(k); TakeOn(k, arg, stake, cost, days);
             Busy = false; if (await Settled()) return; View.Save(); View.Render();
         }
 
@@ -407,7 +404,7 @@ namespace IndependenceWar.Core
         // ── 화면에 보이는 얻는 것 ──
         static readonly Dictionary<string, string> GainNames = new Dictionary<string, string> { ["search"] = "숨은 인물", ["hire"] = "새 동지", ["enlist"] = "대원", ["donate"] = "군자금", ["demand"] = "군자금", ["overseas"] = "군자금", ["bond"] = "군자금", ["rob"] = "군자금", ["smuggle"] = "군자금", ["drill"] = "훈련도", ["rifle"] = "무장 +1", ["horse"] = "군마 +40", ["mgun"] = "기관총 +1", ["scout"] = "정보", ["hide"] = "경계도 낮춤", ["sweep"] = "경계도 낮춤", ["spread"] = "명성", ["rescue"] = "붙잡힌 동지", ["bribe"] = "붙잡힌 동지", ["dip"] = "단체 관계", ["lecture"] = "명성과 제자", ["abroad"] = "지지와 제자", ["radio"] = "명성", ["conf"] = "세 나라의 지지", ["rally"] = "명성", ["lobby"] = "유력자" };
         /// <summary>얻는 것 뒤에 드는 돈까지 붙인 글. 화면은 Ko.Sort로 갈라 양쪽에 나누어 적는다.</summary>
-        public string TaskDeal(string k, TaskPlan pn, int cost, bool open = false) => TaskGain(k, pn) + (cost > 0 ? Dn($"{PurseName} -{cost}") : "") + (open && Data.Tasks[k].NeedsStake != 0 ? Dn("투자금 30부터") : "");
+        public string TaskDeal(string k, TaskPlan pn, int cost, bool open = false) => TaskGain(k, pn) + (cost > 0 ? Dn($"{PurseName} -{cost}") : "") + (open && Data.Tasks[k].NeedsStake != 0 ? Dn("투자금 30부터") : "") + Shame(TaskFail(k));
         public string ActDeal(ActionDef a) => a.Gain() + (a.Cost > 0 ? Dn($"{PurseName} -{a.Cost}") : "") + a.Loss();
         string PurseName => Lord ? "군자금" : HasFaction ? "단체 군자금" : "소지금";
 

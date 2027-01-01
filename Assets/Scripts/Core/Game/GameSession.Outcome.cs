@@ -165,10 +165,10 @@ namespace IndependenceWar.Core
             await Tell(ok ? "성공" : "실패", title, "확인했다", null, text, "", SumBlock(a));
         }
 
-        /// <summary>임무 보고를 마무리한다. paid는 파견할 때 미리 치른 비용이다.</summary>
+        /// <summary>임무 보고를 마무리한다. paid는 나설 때 미리 치른 비용이다.</summary>
         void Close(TaskReport r, Snap a, int paid = 0)
         {
-            var L = Changes(a); if (paid > 0) L.Add(($"군자금 -{paid} (파견할 때 치른 비용)", false));
+            var L = Changes(a); if (paid > 0) L.Add(($"{(HasFaction ? "군자금" : "소지금")} -{paid} (미리 치른 비용)", false));
             r.Result = Sum(L);
             Note($"{r.Title} {(r.Ok ? "성공" : "실패")}: {r.Text}{(r.BadText != null ? " " + r.BadText : "")} {r.Result}", r.BadText != null ? "bad" : r.Ok ? "good" : "");
         }

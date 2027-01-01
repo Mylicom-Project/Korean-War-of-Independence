@@ -60,9 +60,10 @@ namespace IndependenceWar.Core
             bool done = d.Got >= d.Need, over = d.Got >= d.Need * 1.5; int v = done ? Round(d.Merit * (over ? 1.35 : 1)) : -10, pay = done ? 16 + Me.Rank * 6 : 0;
             Me.Merit = Math.Max(Posts[Me.Rank].Merit, Me.Merit + v); Trust(l, done ? (over ? 9 : 6) : -5);
             if (done) { G.DutiesDone++; Apply(new Effects { ["purse"] = pay, ["rep"] = over ? 3 : 1 }, true); }
-            G.Duty = null; Note($"회의: {def.Name} {(done ? "완수" : "미완")}. 공적 {Signed(v)}.", done ? "good" : "bad");
+            int shame = done ? 0 : Math.Min(DutyFail, G.Rep); if (!done) Apply(new Effects { ["rep"] = -DutyFail }, true);
+            G.Duty = null; Note($"회의: {def.Name} {(done ? "완수" : "미완")}. 공적 {Signed(v)}.{(shame > 0 ? $" 명성 -{shame}." : "")}", done ? "good" : "bad");
             await Tell(done ? (over ? "기대를 뛰어넘다" : "임무를 다하다") : "임무를 다하지 못하다", $"회의, {Today}", "물러난다", null, "", "story",
-                Speak(l, Data.Line(l, done ? over ? "over" : "done" : "fail"), $"{def.Name} <b>{Shown(d.Kind, d.Got)}</b> / {Shown(d.Kind, d.Need)}", Describe(new Effects { ["merit"] = v, ["purse"] = pay })));
+                Speak(l, Data.Line(l, done ? over ? "over" : "done" : "fail"), $"{def.Name} <b>{Shown(d.Kind, d.Got)}</b> / {Shown(d.Kind, d.Need)}", Describe(new Effects { ["merit"] = v, ["purse"] = pay, ["rep"] = -shame })));
         }
 
         async Task RankUp()

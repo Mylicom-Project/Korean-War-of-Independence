@@ -25,6 +25,14 @@ namespace IndependenceWar.Tests
             var s = new GameSession(data, view, seed); s.Create(o); s.Begin().GetAwaiter().GetResult(); return s;
         }
 
+        /// <summary>직접 나선 뒤, 턴의 다른 일은 빼고 맡은 일만 끝까지 마친다.</summary>
+        static List<TaskReport> Self(GameSession s, string k)
+        {
+            (s.IsAction(k) ? s.Act(k) : s.DoSelf(k)).GetAwaiter().GetResult(); var r = new List<TaskReport>();
+            while (s.OnHand().Count > 0) typeof(GameSession).GetMethod("Work", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(s, new object[] { r });
+            return r;
+        }
+
         static void Play(GameSession s, Rng pick)
         {
             for (int turn = 0; turn < 700 && !s.G.Over; turn++)
@@ -57,10 +65,9 @@ namespace IndependenceWar.Tests
             for (int seed = 1; seed < 60 && !(won && lost); seed++)
             {
                 var s = Start(Options("man", "", "", "normal"), seed); s.G.Ap = 3; if (s.G.Over || !s.CanAct("quest")) continue;
-                var asked = new List<ModalRequest>(); ((HeadlessView)s.View).Decide = r => { asked.Add(r); return 0; }; int purse = s.G.Purse, rep = s.G.Rep;
-                s.Act("quest").GetAwaiter().GetResult(); var end = asked.Last(); bool ok = end.Title == "성공"; Assert.IsTrue(ok || end.Title == "실패", end.Title);
-                var pairs = end.Blocks.Single(b => b.Kind == Block.Type.Ledger).Pairs; Assert.AreEqual("소득", pairs[0].label); Assert.AreEqual("손실", pairs[1].label);
-                if (ok) { StringAssert.Contains($"소지금 +{s.G.Purse - purse}", pairs[0].value); StringAssert.Contains($"명성 +{s.G.Rep - rep}", pairs[0].value); won = true; } else { StringAssert.Contains("없음", pairs[0].value); lost = true; }
+                ((HeadlessView)s.View).Decide = r => 0; int purse = s.G.Purse, rep = s.G.Rep;
+                var end = Self(s, "quest").Single(); bool ok = end.Ok;
+                if (ok) { StringAssert.Contains($"소지금 +{s.G.Purse - purse}", end.Result); StringAssert.Contains($"명성 +{s.G.Rep - rep}", end.Result); won = true; } else { Assert.AreEqual(purse, s.G.Purse); lost = true; }
             }
             Assert.IsTrue(won && lost, "성공과 실패를 모두 보지 못했다");
         }
@@ -72,7 +79,7 @@ namespace IndependenceWar.Tests
             for (int seed = 1; seed <= 30; seed++)
             {
                 var s = Start(Options("man", "gunjeong", "", "normal"), seed); s.G.Ap = 3; if (s.SelfWhyNot("donate") != "") continue;
-                int funds = s.G.Funds, heat = s.G.Heat, merit = s.Me.Merit; s.DoSelf("donate").GetAwaiter().GetResult();
+                int funds = s.G.Funds, heat = s.G.Heat, merit = s.Me.Merit; Self(s, "donate");
                 var log = s.G.Log.First(l => l.Text.Contains(s.Data.Tasks["donate"].Name)).Text; seen++;
                 void Same(string name, int v) { if (v != 0) StringAssert.Contains($"{name} {(v > 0 ? "+" : "")}{v}", log); }
                 Same("군자금", s.G.Funds - funds); Same("경계도", s.G.Heat - heat); Same("공적", s.Me.Merit - merit);
@@ -563,7 +570,7 @@ namespace IndependenceWar.Tests
             var s = TwoTowns(4); Assert.IsFalse(s.IsAction("claim")); Assert.IsFalse(s.G.Hq.ContainsKey("me")); Assert.IsFalse(s.Data.PlaceNames.Any(l => s.Own(l) != "" && s.Fac(s.Own(l)).Side == "K"), "단체는 땅의 주인이 아니다");
             foreach (var l in new[] { "안도", "훈춘" })
             {
-                Put(s, l); s.G.Ap = 3; Assert.AreEqual(l, s.OurSeat); Assert.IsTrue(s.MineAt(l)); int was = s.G.Base[l]; Do(s, "patrol"); Assert.Greater(s.G.Base[l], was); var c = s.Heads()[0]; s.AssignChief(c, l); Assert.AreEqual(c, s.G.Chiefs[l]);
+                Put(s, l); s.G.Ap = 3; Assert.AreEqual(l, s.OurSeat); Assert.IsTrue(s.MineAt(l)); int was = s.G.Base[l]; Self(s, "patrol"); Assert.Greater(s.G.Base[l], was); var c = s.Heads()[0]; s.AssignChief(c, l); Assert.AreEqual(c, s.G.Chiefs[l]);
             }
             Assert.AreEqual(2, s.G.Chiefs.Count); CollectionAssert.AreEquivalent(new[] { "안도", "훈춘" }, s.Cities("me"));
             Put(s, "상하이"); Assert.IsFalse(s.MineAt("상하이")); CollectionAssert.Contains(s.Lands(), s.OurSeat);
@@ -589,6 +596,34 @@ namespace IndependenceWar.Tests
             s = Called(-1, out home, out favor); Assert.AreEqual("안도", s.Wanting); Assert.AreEqual(4, s.ErrandLeft); Assert.IsFalse(s.G.Chiefs.ContainsKey("안도")); Assert.AreEqual(home, s.G.Base["안도"]); var u = s.Serialize(); Assert.IsTrue(s.Restore(u)); Assert.AreEqual("안도", s.Wanting);
             s.AssignChief(s.Heads()[0], "안도"); Assert.AreEqual("", s.Wanting); Assert.AreEqual(home + 10, s.G.Base["안도"]); Assert.AreEqual(favor + 4, s.FavorOf("안도")); s.Dismiss(s.G.Chiefs["안도"]); home = s.G.Base["안도"]; s.AssignChief(s.Heads()[0], "안도"); Assert.AreEqual(home, s.G.Base["안도"], "임무가 아니면 보상이 없다");
             s = Called(-1, out home, out favor); s.G.Turn += 4; typeof(GameSession).GetMethod("CloseErrand", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(s, null); Assert.IsNull(s.G.Errand); Assert.AreEqual(favor, s.FavorOf("안도"));
+            s = Called(-1, out home, out favor); s.G.Rep = 50; s.G.Turn += 4; typeof(GameSession).GetMethod("CloseErrand", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(s, null); Assert.AreEqual(47, s.G.Rep, "기한을 넘기면 명성을 잃는다");
+        }
+
+        [Test]
+        public void 실패하면_명성이_깎이고_0_아래로는_내려가지_않는다()
+        {
+            bool failed = false, won = false;
+            for (int seed = 1; seed < 60 && !(failed && won); seed++)
+            {
+                var s = Chief(seed); s.G.Rep = 50; Self(s, "donate"); bool ok = s.G.Log.Any(x => x.Text.Contains("의연금 모금 성공")); Assert.AreEqual(ok ? 50 : 49, s.G.Rep); if (ok) won = true; else failed = true;
+                if (!ok) { var z = Chief(seed); z.G.Rep = 0; Self(z, "donate"); Assert.AreEqual(0, z.G.Rep); }
+            }
+            Assert.IsTrue(failed && won);
+            int Loss(int hope, bool back) => (int)typeof(GameSession).GetMethod("BattleFail", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).Invoke(null, new object[] { hope, back });
+            Assert.AreEqual(5, Loss(6, false)); Assert.AreEqual(12, Loss(24, false)); Assert.AreEqual(6, Loss(24, true)); Assert.Less(Loss(6, true), 5);
+        }
+
+        [Test]
+        public void 전투에서_지면_명성이_깎인다()
+        {
+            var m = typeof(GameSession).GetMethod("Fight", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance); bool lost = false;
+            for (int seed = 1; seed < 12 && !lost; seed++)
+            {
+                var s = Chief(seed); s.G.Members = 8; s.G.Rep = 100; BattleResult seen = null; ((HeadlessView)s.View).OnBattle = (d, r) => seen = r; var def = s.SiegeDef("경성", seed); int hope = def.Reward["rep"];
+                ((System.Threading.Tasks.Task)m.Invoke(s, new object[] { def })).GetAwaiter().GetResult(); if (seen == null || seen.Win) continue;
+                lost = true; int full = Math.Max(5, (int)Math.Floor(hope / 2.0 + .5)); Assert.AreEqual(100 - (seen.Retreat ? (int)Math.Floor(full / 2.0 + .5) : full), s.G.Rep);
+            }
+            Assert.IsTrue(lost);
         }
 
         [Test]
@@ -644,7 +679,7 @@ namespace IndependenceWar.Tests
             var s = TwoTowns(3); string home = s.OurSeat; int rep = s.G.Rep; s.G.Heat = 7; s.G.Intel = 4;
             Put(s, "훈춘"); Assert.AreEqual(0, s.G.Funds); Assert.AreEqual(0, s.G.Members); Assert.AreEqual(0, s.G.Intel); Assert.AreEqual(rep, s.G.Rep); Assert.AreEqual(7, s.G.Heat);
             Assert.AreNotEqual("", s.WhyNot("rifle", "훈춘")); Assert.AreEqual("", s.WhyNot("rifle", home)); Assert.AreEqual(900, s.FundsAt(home)); Assert.AreEqual(900, s.AllFunds); Assert.AreEqual(40, s.Troops);
-            s.G.Funds = 200; s.DoSelf("enlist").GetAwaiter().GetResult(); Assert.Greater(s.G.Members, 0); Assert.Less(s.G.Funds, 200); Assert.AreEqual(900, s.FundsAt(home)); Assert.AreEqual(40, s.StoreOf(home).Members);
+            s.G.Funds = 200; Self(s, "enlist"); Assert.Greater(s.G.Members, 0); Assert.Less(s.G.Funds, 200); Assert.AreEqual(900, s.FundsAt(home)); Assert.AreEqual(40, s.StoreOf(home).Members);
             Put(s, "상하이"); Assert.AreEqual(900, s.G.Funds, "세력권 밖에서는 가장 가까운 세력권 고을의 창고를 쓴다"); Put(s, home); Assert.AreEqual(4, s.G.Intel);
         }
 
@@ -700,7 +735,7 @@ namespace IndependenceWar.Tests
         {
             for (int seed = 1; seed < 60; seed++)
             {
-                var s = Chief(seed); set?.Invoke(s); Put(s, place); Assert.AreEqual("", s.SelfWhyNot(kind), kind); s.DoSelf(kind).GetAwaiter().GetResult(); if (gained(s)) return s;
+                var s = Chief(seed); set?.Invoke(s); Put(s, place); Assert.AreEqual("", s.SelfWhyNot(kind), kind); Self(s, kind); if (gained(s)) return s;
             }
             Assert.Fail(kind + ": 얻은 것이 없다"); return null;
         }
@@ -882,6 +917,31 @@ namespace IndependenceWar.Tests
         {
             var s = Start(Options("man", "", "", "normal"), 3); ((HeadlessView)s.View).Decide = r => 0; Put(s, s.SeatOf("hong")); Do(s, "courier"); Assert.AreNotEqual("", s.LetterTo); Assert.AreNotEqual("", s.Why("courier"));
             int purse = s.G.Purse, rep = s.G.Rep; Put(s, s.SeatOf(s.LetterTo)); Do(s, "courier"); Assert.AreEqual("", s.LetterTo); Assert.Greater(s.G.Purse, purse); Assert.Greater(s.G.Rep, rep);
+        }
+
+        [Test]
+        public void 직접_하는_임무도_턴이_지나야_끝난다()
+        {
+            void End(GameSession z) => z.EndTurn().GetAwaiter().GetResult();
+            foreach (var k in new[] { "donate", "patrol" }) // 한 턴짜리: 턴을 마치면 끝나고, 그사이 떠나도 된다
+            {
+                var s = Chief(3); s.G.Duty = null; s.G.Morale = 40; int funds = s.G.Funds, heat = s.G.Heat, bas = s.G.Base["안도"];
+                (s.IsAction(k) ? s.Act(k) : s.DoSelf(k)).GetAwaiter().GetResult();
+                Assert.AreEqual(1, s.OnHand().Count, k); Assert.AreEqual(funds, s.G.Funds); Assert.AreEqual(heat, s.G.Heat); Assert.AreEqual(bas, s.G.Base["안도"]); Assert.Less(s.G.Ap, 3); Assert.IsFalse(s.Tied); Assert.AreNotEqual("", s.Working());
+                Assert.IsFalse(GameSession.Ministries.Any(m => s.CommandsAt(m, "안도").Contains(k)), "하는 동안에는 숨는다"); Assert.IsEmpty(s.Away()); Assert.AreNotEqual("", s.Why("covert"));
+                var far = s.Pl("안도").Adjacent.First(s.CanGo); s.G.Hunters.Clear(); s.Travel(far).GetAwaiter().GetResult(); var at = s.G.Location; typeof(GameSession).GetMethod("Work", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).Invoke(s, new object[] { new List<TaskReport>() });
+                Assert.IsEmpty(s.OnHand()); Assert.AreEqual(at, s.G.Location, "일이 끝나도 떠난 고을로 되돌아가지 않는다");
+            }
+            foreach (var (k, place) in new[] { ("overseas", ""), ("mgun", ""), ("conf", "상하이") }) // 여러 턴짜리: 고을에 머물러야 한다
+            {
+                string town = place; var s = Chief(3); if (town == "") town = s.Data.PlaceNames.FirstOrDefault(l => { Put(s, l); return s.SelfWhyNot(k) == ""; }); Assert.IsNotNull(town, k); Put(s, town); s.G.Ap = 3; Assert.AreEqual("", s.SelfWhyNot(k), k); int days = s.SelfDays(k); Assert.Greater(days, 1, k);
+                s.DoSelf(k).GetAwaiter().GetResult(); Assert.IsTrue(s.Tied); s.G.Ap = 3; Assert.IsEmpty(s.Roads(town)); Assert.IsFalse(s.Data.PlaceNames.Any(s.CanGo)); Assert.IsFalse(s.Travel(s.Pl(town).Adjacent.First()).GetAwaiter().GetResult()); Assert.AreEqual(town, s.G.Location);
+                var u = new GameSession(s.Data, new HeadlessView { Data = s.Data }, 1); Assert.IsTrue(u.Restore(s.Serialize())); Assert.IsTrue(u.Tied);
+                End(s); if (s.G.Over) continue; if (s.G.Location == town && !s.InJail) { Assert.AreEqual(days - 1, s.OnHand().Single().Left, k); Assert.LessOrEqual(s.G.Ap, 2); }
+                u.Recall(u.OnHand().Single().Id); Assert.IsFalse(u.Tied); Assert.IsNotEmpty(u.Roads(town)); // 그만두면 다시 떠날 수 있다
+                s = Chief(3); Put(s, town); s.G.Ap = 3; s.DoSelf(k).GetAwaiter().GetResult(); Put(s, s.Pl(town).Adjacent.First()); End(s); Assert.IsEmpty(s.OnHand(), "쫓겨나면 일을 접는다");
+            }
+            var b = Chief(3); Assert.IsTrue(b.OpenBusiness("안도")); Assert.AreEqual(0, b.BusinessIncome(b.BusinessAt("안도"), true)); Assert.AreNotEqual("", b.Why("biz")); End(b); Assert.Greater(b.BusinessIncome(b.BusinessAt("안도"), true), 0, "다음 턴에 문을 연다");
         }
 
         [Test]

@@ -39,6 +39,18 @@ namespace IndependenceWar.Core
         string StrikeHope(string id) => Up($"명성 +{OpRep(id)}") + Up($"{Finale.Targets[id].Location} 동포 지지 +{StrikeFavor}");
         void Inspire(string l) { AddFavor(l, StrikeFavor); foreach (var n in Pl(l).Adjacent) AddFavor(n, NearFavor); }
 
+        // ── 실패의 값 ──
+        /// <summary>의뢰와 사건, 이벤트 미션, 회의 임무와 임명 임무, 답사와 정보 입수에 실패했을 때 잃는 명성</summary>
+        const int EventFail = 2, MissionFail = 10, DutyFail = 3, ScoutFail = 1;
+        /// <summary>부서의 임무에 실패했을 때 잃는 명성. 어려운 일은 그만큼 눈에 띈다.</summary>
+        int TaskFail(string k) => Data.Tasks[k].Difficulty >= 56 ? 2 : 1;
+        /// <summary>거사에 실패했을 때 잃는 명성. 해냈을 때 얻을 명성의 3분의 1, 적어도 5</summary>
+        static int StrikeFail(int hope) => Math.Max(5, Round(hope / 3.0));
+        /// <summary>전투에 졌을 때 잃는 명성. 이겼을 때 얻을 명성의 절반, 적어도 5이고 스스로 물러나면 그 절반이다.</summary>
+        static int BattleFail(int hope, bool retreat) => Math.Max(5, Round(hope / 2.0)) is var v && retreat ? Round(v / 2.0) : v;
+        /// <summary>실패했을 때 잃을 명성을 알리는 글. 잃을 명성이 없으면 적지 않는다.</summary>
+        string Shame(int v, string when = "실패하면") => G.Rep > 0 && v > 0 ? Dn($"{when} 명성 -{Math.Min(v, G.Rep)}") : "";
+
         // ── 추적 ──
         int RestHeat => 12 + Aid(G.Location);
         void TakeCover(int turns = CoverTurns) => G.Cover = Math.Max(G.Cover, G.Turn + turns);

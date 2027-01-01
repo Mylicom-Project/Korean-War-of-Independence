@@ -147,8 +147,8 @@ namespace IndependenceWar
             {
                 var d = app.Data.Economy.Business[z.Kind]; int cost = S.BusinessCost(z.Kind, z.Level);
                 bool staff = z.Manager != "" || S.Heads().Count > 0; var who = !staff ? El("ph") : Tile("pick", () => pick(() => Forms.ChooseManager(app, z, () => { })), "select", z.Manager != "" ? Face(z.Manager) : El("ph")); who.tooltip = staff ? "책임자 바꾸기" : "";
-                b.Add(El("row shop", who, El("grow", Text($"{z.Location} {d.Name} {GameSession.Of("shop", z.Level)}단계", "strong"), Text(z.Shut > 0 ? $"수색으로 {z.Shut}턴 휴업" : $"수입 {S.BusinessIncome(z, true)}, 수색 위험 {S.BusinessRisk(z)}%", "small"), z.Manager == "" ? Text(staff ? "책임자가 없다. 왼쪽 칸을 눌러 앉힌다" : "책임자가 없다", "small warn") : null),
-                    z.Level >= GameSession.ShopTop || S.FundsAt(z.Location) < cost ? null : Btn($"키우기 -{cost}", () => pick(() => { S.GrowBusiness(z.Id); return System.Threading.Tasks.Task.CompletedTask; }), "btn sm", !S.Locked)));
+                b.Add(El("row shop", who, El("grow", Text($"{z.Location} {d.Name} {GameSession.Of("shop", z.Level)}단계", "strong"), Text(z.Age == 0 && z.Shut > 0 ? "다음 턴에 문을 연다" : z.Shut > 0 ? $"수색으로 {z.Shut}턴 휴업" : $"수입 {S.BusinessIncome(z, true)}, 수색 위험 {S.BusinessRisk(z)}%", "small"), z.Manager == "" ? Text(staff ? "책임자가 없다. 왼쪽 칸을 눌러 앉힌다" : "책임자가 없다", "small warn") : null),
+                    z.Level >= GameSession.ShopTop || z.Age == 0 || S.FundsAt(z.Location) < cost ? null : Btn($"키우기 -{cost}", () => pick(() => { S.GrowBusiness(z.Id); return System.Threading.Tasks.Task.CompletedTask; }), "btn sm", !S.Locked)));
             }
         }
 

@@ -89,7 +89,7 @@ namespace IndependenceWar.Core
             {
                 var L = Crew().Where(i => Idle(i) && !who.Contains(i)).OrderByDescending(i => StrikeFit(i, t.Kind)).Take(6).ToList(); bool poor = G.Funds < SquadCost(id, who.Count + 1); if (who.Count > 0 && (L.Count == 0 || poor)) break;
                 var ask = new ModalRequest { Style = "picks", Title = who.Count == 0 ? "누구에게 맡길 것인가" : "더 보낼 것인가", Date = $"{t.Location}, {t.Name} {StrikeName(t.Kind)}", Text = who.Count == 0 ? "위험한 길이다. 붙잡힌 동지는 다섯 턴 안에 구해야 한다." : $"가는 사람: {string.Join(", ", who.Select(Name))}. 셋까지 보낼 수 있다. 사람이 많으면 해내기는 쉽고 빠져나오기는 어렵다." };
-                if (who.Count > 0) ask.Choices.Add(new Choice("이대로 보낸다", $"성공 {SquadChance(id, who)}%, 탈출 {SquadEscape(id, who)}%, {SquadDays(id, who)}턴 뒤 결과{Dn($"{PurseName} -{SquadCost(id, who.Count)}")}", style: Choice.Do));
+                if (who.Count > 0) ask.Choices.Add(new Choice("이대로 보낸다", $"성공 {SquadChance(id, who)}%, 탈출 {SquadEscape(id, who)}%, {SquadDays(id, who)}턴 뒤 결과{Dn($"{PurseName} -{SquadCost(id, who.Count)}")}{Shame(StrikeFail(SquadRep(StrikeRep(id))))}", style: Choice.Do));
                 foreach (var i in L) { var w = who.Append(i).ToList(); ask.Choices.Add(new Choice(Name(i), $"성공 {SquadChance(id, w)}%, 탈출 {SquadEscape(id, w)}%, {SquadDays(id, w)}턴{Dn($"{PurseName} -{SquadCost(id, w.Count)}")}", who: i)); }
                 ask.Choices.Add(Choice.Close("그만둔다")); int c = await View.Ask(ask);
                 if (c == ask.Choices.Count - 1) return false;
@@ -111,7 +111,7 @@ namespace IndependenceWar.Core
             if (G.Strikes.Contains(x.Arg)) { r.Text = "이미 다른 동지가 해낸 뒤였다."; r.Voice = "가 보니 이미 끝난 일이었습니다."; return r; }
             bool ok = r.Ok = R.Next() * 100 < chance;
             r.Text = ok ? t.Success : "마지막 순간에 들켜 뜻을 이루지 못했다."; r.Voice = ok ? "해냈습니다. 온 거리에 소문이 퍼졌습니다." : "해내지 못했습니다. 면목이 없습니다.";
-            var e = r.Effects = ok ? new Effects { ["rep"] = SquadRep(StrikeRep(x.Arg)), ["morale"] = 6, ["sup:cn"] = 3, ["supAll"] = 1, ["heat"] = 18, ["merit"] = 25 } : new Effects { ["heat"] = 12, ["morale"] = -3 };
+            var e = r.Effects = ok ? new Effects { ["rep"] = SquadRep(StrikeRep(x.Arg)), ["morale"] = 6, ["sup:cn"] = 3, ["supAll"] = 1, ["heat"] = 18, ["merit"] = 25 } : new Effects { ["heat"] = 12, ["morale"] = -3, ["rep"] = -StrikeFail(SquadRep(StrikeRep(x.Arg))) };
             if (ok) { G.Strikes.Add(x.Arg); G.Prep.Remove(x.Arg); Inspire(t.Location); Track("strike", 1); Track("rep", e["rep"]); }
             Apply(e); foreach (var i in x.Who) { Merit(i, ok ? 30 : 8); Trust(i, ok ? 4 : 0); }
             if (R.Next() * 100 >= run)
@@ -123,6 +123,6 @@ namespace IndependenceWar.Core
         }
 
         /// <summary>파견한 일의 이름</summary>
-        public string TaskName(string kind) => kind == "move" ? "이동" : kind == SquadTask ? "특수임무" : Data.Tasks[kind].Name;
+        public string TaskName(string kind) => kind == "move" ? "이동" : kind == SquadTask ? "특수임무" : Actions.TryGetValue(kind, out var a) && Chores.Contains(kind) ? a.Name : Data.Tasks[kind].Name;
     }
 }

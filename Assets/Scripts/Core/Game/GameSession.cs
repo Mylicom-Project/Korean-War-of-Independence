@@ -83,7 +83,7 @@ namespace IndependenceWar.Core
         /// <summary>다음 걸음에 드는 행동력. 길이 없으면 0</summary>
         public int NextFare(string to) { var r = Route(G.Location, to); return r.Count > 0 ? Fare(G.Location, r[0]) : 0; }
         /// <summary>지금 이동을 시작할 수 있는가</summary>
-        public bool CanGo(string to) => !Busy && !InJail && to != G.Location && NextFare(to) > 0 && G.Ap >= NextFare(to);
+        public bool CanGo(string to) => !Busy && !InJail && !Tied && to != G.Location && NextFare(to) > 0 && G.Ap >= NextFare(to);
 
         readonly Dictionary<string, Dictionary<string, int>> _far = new Dictionary<string, Dictionary<string, int>>();
         /// <summary>가장 가까운 길로 가는 데 드는 행동력. 거리를 재는 자로도 쓴다.</summary>
@@ -137,7 +137,7 @@ namespace IndependenceWar.Core
         public bool Heed(string i) => Lord || Me.Rank > 4 || (i != Leader && Man(i).Trust >= (Def(i).Real ? Me.Rank > 3 ? 50 : 60 : 40));
         public List<string> Crew() => Bound != "" ? new List<string>() : Lord ? Mine() : May("orders") ? Mine().Where(i => i != Leader && Heed(i)).ToList() : new List<string>();
         /// <summary>더 보낼 수 있는 임무 수</summary>
-        public int Room() => Lord || Me.Rank > 3 ? 9 : 2 - G.Tasks.Count(x => x.Kind != "move");
+        public int Room() => Lord || Me.Rank > 3 ? 9 : 2 - G.Tasks.Count(x => x.Kind != "move" && !ByHero(x));
         public int Cash => HasFaction ? G.Funds : G.Purse;
         static Link Pair(List<Link> list, string a, string b) => list.Find(x => (x.A == a && x.B == b) || (x.B == a && x.A == b));
 

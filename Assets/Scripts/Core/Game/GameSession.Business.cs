@@ -38,14 +38,14 @@ namespace IndependenceWar.Core
             using var here = At(loc); string k = Pl(loc).Trade; int c = BusinessCost(k);
             if ((Locked && !acting) || !May("biz") || G.Funds < c || BusinessAt(loc) != null) return false;
             var s = Take(); Apply(new Effects { ["funds"] = -c });
-            G.Businesses.Add(new Business { Id = G.NextId++, Kind = k, Location = loc });
-            Done(s, $"{loc}에 {Josa(Data.Economy.Business[k].Name, "을", "를")} 열었다.", "good", $"{Data.Economy.Business[k].Name} 개업"); Fx("coin");
+            G.Businesses.Add(new Business { Id = G.NextId++, Kind = k, Location = loc, Shut = 1 }); // 자리를 마련하는 데 한 턴이 걸린다
+            Done(s, $"{loc}에 {Josa(Data.Economy.Business[k].Name, "을", "를")} 차리기 시작했다. 다음 턴에 문을 연다.", "good", $"{Data.Economy.Business[k].Name} 개업 준비"); Fx("coin");
             return true;
         }
 
         public bool GrowBusiness(int id, bool acting = false)
         {
-            var b = G.Businesses.Find(z => z.Id == id); if ((Locked && !acting) || b == null || b.Level >= ShopTop) return false; using var here = At(b.Location);
+            var b = G.Businesses.Find(z => z.Id == id); if ((Locked && !acting) || b == null || b.Level >= ShopTop || b.Age == 0) return false; using var here = At(b.Location);
             int c = BusinessCost(b.Kind, b.Level); if (G.Funds < c) return false;
             int before = BusinessIncome(b, true); var s = Take(); Apply(new Effects { ["funds"] = -c }); b.Level++;
             Done(s, $"{b.Location} {Josa(Data.Economy.Business[b.Kind].Name, "을", "를")} {b.Level}단계로 키웠다. {Up($"예상 수입 {Signed(BusinessIncome(b, true) - before)}").TrimEnd()}", "good", $"{Data.Economy.Business[b.Kind].Name} {b.Level}단계"); Fx("coin");
@@ -80,7 +80,7 @@ namespace IndependenceWar.Core
         void CloseErrand()
         {
             if (G.Errand == null || (Wanting != "" && ErrandLeft > 0)) return;
-            if (Wanting != "") Note($"{Wanting} 책임자 임명 임무의 기한이 지났다.");
+            if (Wanting != "" && Bound == "" && Heads().Count > 0) { var s = Take(); Apply(new Effects { ["rep"] = -DutyFail }); Done(s, $"{Wanting} 책임자 임명 임무의 기한이 지났다.", "bad", "책임자 임명 임무 실패"); }
             G.Errand = null; G.ErrandRest = G.Turn + ErrandRest;
         }
 
@@ -96,7 +96,7 @@ namespace IndependenceWar.Core
         {
             G.Errand = new Errand { Location = l, Until = G.Turn + ErrandTurns }; var gift = Up($"기반 +{ErrandBase}") + Up($"동포 지지 +{ErrandFavor}") + Describe(ErrandGift);
             var C = Heads().OrderByDescending(i => Man(i).Stats[3]).Take(3).Select(i => new EventChoice { Who = i, Text = $"{Josa(Name(i), "을", "를")} 앉힌다", Sub = $"{Data.Rules.Stats[3]} {Man(i).Stats[3]}. {string.Join("·", Def(i).Traits)}", Then = () => Seat(i, l) }).ToList();
-            C.Add(new EventChoice { Text = "임무로 받아 두고 천천히 고른다", Sub = $"{ErrandTurns}턴 안에 앉히면 얻는 것은 같다" });
+            C.Add(new EventChoice { Text = "임무로 받아 두고 천천히 고른다", Sub = $"{ErrandTurns}턴 안에 앉히면 얻는 것은 같다{Shame(DutyFail, "기한을 넘기면")}" });
             return RunEvent(new EventRequest { Title = $"{l}에서 온 사람", Art = "village", Text = $"{l}에서 사람이 찾아왔다. 고을을 맡아 줄 이가 없어 일이 자꾸 밀린다고 한다. 책임자를 한 사람 보내 달라는 부탁이다.\n앉히면 얻는 것: {gift}", Choices = C });
         }
 
@@ -118,7 +118,7 @@ namespace IndependenceWar.Core
             foreach (var b in G.Businesses)
             {
                 var z = Data.Economy.Business[b.Kind]; b.Age++;
-                if (b.Shut > 0) { b.Shut--; if (b.Shut == 0) lines.Add($"{b.Location} {Josa(z.Name, "이", "가")} 다시 문을 열었다."); continue; }
+                if (b.Shut > 0) { b.Shut--; if (b.Shut == 0) lines.Add($"{b.Location} {Josa(z.Name, "이", "가")} {(b.Age == 1 ? "" : "다시 ")}문을 열었다."); continue; }
                 int v = BusinessIncome(b, false);
                 using (At(b.Location)) Apply(new Effects { ["funds"] = v }, true); G.Earned["biz"] = Earned("biz") + v;
                 var s = $"{b.Location} {z.Name} {(v < 0 ? Dn(v.ToString()) : Up("+" + v))}";

@@ -127,8 +127,10 @@ namespace IndependenceWar.Core
         [JsonProperty("left")] public int Left;
         /// <summary>떠난 고을. 특수임무는 그곳에서 모은 정보를 쓴다.</summary>
         [JsonProperty("from")] public string From = "";
-        /// <summary>파견할 때 치른 비용</summary>
+        /// <summary>파견하거나 직접 나설 때 미리 치른 비용</summary>
         [JsonProperty("cost")] public int Cost;
+        /// <summary>주인공이 몇 턴 동안 그 고을에 머물러야 하는 일</summary>
+        [JsonProperty("tie")] public bool Tie;
     }
 
     public sealed class Business
