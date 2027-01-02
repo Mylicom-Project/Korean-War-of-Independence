@@ -3,6 +3,7 @@
 [![대한독립전쟁 홍보영상](https://img.youtube.com/vi/RggrOwDzBm4/maxresdefault.jpg)](https://youtu.be/RggrOwDzBm4)
 이미지를 누르면 플레이 영상을 볼 수 있습니다.
 
+
 **사람을 모으고, 뜻을 모아, 나라를 되찾는다.**
 
 1920년 봄, 만주. 이름 없는 한 사람으로 시작해 동지를 만나고, 단체를 일으키고, 전장에 서는 턴제 전략 시뮬레이션 게임입니다. 북로군정서, 대한독립군, 서로군정서, 임시정부 같은 단체들 사이에서 나만의 길을 만들어 갑니다.
@@ -54,38 +55,4 @@
 
 ## 실행하기
 
-1. 저장소를 내려받습니다.
-
-   ```
-   git clone https://github.com/Mylicom-Project/Korean-War-of-Independence.git
-   ```
-
-2. Unity Hub에서 **Add > Add project from disk**를 누르고 내려받은 폴더를 고릅니다.
-3. **Unity 6000.3.7f1**로 엽니다. 처음에는 패키지를 받고 자료를 가져오느라 시간이 걸립니다.
-4. 에디터 위쪽의 **▶(Play)** 를 누릅니다. 어떤 씬을 열어 두었든 `Main` 씬에서 시작합니다.
-
-Game 창의 화면비는 16:9를 권합니다.
-
-## 개발자 안내
-
-기획은 [엔딩 분기](Docs/기획_엔딩분기.md)와 [세력, 신분, 인재, 군자금](Docs/기획_인재와_군자금.md)에 정리했습니다. **두 문서에는 결말과 사건의 내용이 모두 들어 있으니**, 먼저 플레이해 보고 싶다면 나중에 읽으세요.
-
-### 폴더
-
-| 위치 | 내용 |
-|---|---|
-| `Assets/Scenes/Main.unity` | 하나뿐인 씬. 카메라와 `게임` 오브젝트(`GameApp`)만 있고 화면은 코드가 만든다 |
-| `Assets/Scripts/Core` | 규칙. 유니티에 기대지 않는 순수 C# (`GameSession`, `BattleSim` 등) |
-| `Assets/Scripts/Runtime` | 화면, 전투 연출, 소리, 저장 (`App`, `UI`, `Battle`, `Audio`) |
-| `Assets/Scripts/Editor` | 그림 가져오기 설정, 글꼴 굽기, 메뉴 |
-| `Assets/Resources/Data` | 인물, 고을, 세력, 사건, 전투, 대사 (JSON) |
-| `Assets/Resources/UI/Game.uss` | 화면 모양 (UI Toolkit) |
-| `Assets/Resources/Art`, `Audio`, `Fonts` | 그림, 소리, 글꼴 |
-| `Assets/Tests/EditMode` | 규칙 테스트 |
-
-
-### 테스트
-
-**Window > General > Test Runner > EditMode > Run All**
-
-주인공 방식과 난이도별로 한 판을 끝까지 돌려 보고, 저장과 이어하기, 세 결말의 조건, 직급별 권한, 화면에 나오는 글의 한자, 빠진 그림을 검사한다.
+윈도우 버전은 릴리즈 항목에서 다운받을 수 있습니다. 다른 플랫폼은 유니티 프로젝트로 소스 실행 후 빌드하면 됩니다.
