@@ -1,6 +1,6 @@
 # 대한독립전쟁
 
-https://youtu.be/RggrOwDzBm4
+(https://img.youtube.com/vi/RggrOwDzBm4/maxresdefault.jpg)](https://youtu.be/RggrOwDzBm4)
 
 **사람을 모으고, 뜻을 모아, 나라를 되찾는다.**
 
